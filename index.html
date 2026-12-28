@@ -85,7 +85,10 @@ td .btn{vertical-align:middle}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
 .toolbar .sp{flex:1}
 .periodSel{display:flex;gap:6px;align-items:center}
-.periodSel button{width:36px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px}
+.periodSel>button{width:36px;height:38px;flex:none;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px}
+.periodSel .csBtn{width:auto;min-width:82px;height:38px;min-height:38px;padding:6px 10px;font-size:14px;font-weight:700}
+.periodSel .csWrap:has(#selYear) .csBtn{min-width:74px}
+.periodSel .csBtn .csLbl{flex:1;text-align:center}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:16px}
 .card h4{margin:0 0 12px;font-size:15.5px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px;margin-bottom:16px}
@@ -616,8 +619,9 @@ function buildShell(){
   $("menuBtn").innerHTML=icon("menu",19);
   $("closeDrawerBtn").innerHTML=icon("x",18);
   $("closeDrawerBtn").onclick=closeDrawer;
-  $("loginBtnTop").innerHTML=icon("key",15)+'<span id="loginLblTop">'+(userEmail?"خروج":"ورود مدیران")+"</span>";
-  $("loginBtnTop").onclick=loginFlow;
+  const lt=$("loginBtnTop");lt.style.display=userEmail?"none":"";
+  lt.innerHTML=icon("key",15)+'<span id="loginLblTop">ورود مدیران</span>';
+  lt.onclick=loginFlow;
   $("nav").innerHTML=visibleSections().map(([id,t,ic])=>'<button data-sec="'+id+'" class="'+(id===curSec?"active":"")+'"><span class="ic">'+icon(ic,20)+'</span><span class="lbl">'+t+"</span></button>").join("");
   document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{showSec(b.dataset.sec);closeDrawer();});
   const bn=[["dashboard","داشبورد","dashboard"],["shops","دوکان‌ها","store"],["incomes","درآمد","up"],["expenses","مصارف","down"],["more","بیشتر","menu"]];
@@ -737,11 +741,13 @@ async function checkAdmin(email,announce){
 }
 function loginFlow(){
   if(userEmail){
-    sb.auth.signOut();userEmail="";isAdmin=false;isMainAdmin=false;
-    document.body.classList.remove("is-admin");
-    $("whoLbl").innerHTML="<b>مشاهدهٔ عمومی</b><br><small>فقط مشاهده — بدون امکان تغییر</small>";$("loginLbl").textContent="ورود مدیران";
-    if(!GUEST_SECTIONS.includes(curSec))curSec="dashboard";
-    buildShell();showSec(curSec);toast("خارج شدید.");return;
+    confirmModal("مطمئن هستید؟ از حساب مدیر خارج می‌شوید.",()=>{
+      if(sb)sb.auth.signOut();userEmail="";isAdmin=false;isMainAdmin=false;
+      document.body.classList.remove("is-admin");
+      $("whoLbl").innerHTML="<b>مشاهدهٔ عمومی</b><br><small>فقط مشاهده — بدون امکان تغییر</small>";$("loginLbl").textContent="ورود مدیران";
+      if(!GUEST_SECTIONS.includes(curSec))curSec="dashboard";
+      buildShell();showSec(curSec);toast("خارج شدید.");
+    });return;
   }
   if(!sb){toast("اتصال به Supabase برقرار نیست.",true);return;}
   openModal("ورود مدیران",
