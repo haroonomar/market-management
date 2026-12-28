@@ -1,14 +1,14 @@
 // Service Worker مدیریت مارکت — نسخه‌دار
-const CACHE = "market-v15";
+const CACHE = "market-v16";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./logo.jpg",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./icon-maskable-512.png",
-  "./apple-touch-icon.png"
+  "./icon-192-v2.png",
+  "./icon-512-v2.png",
+  "./icon-maskable-512-v2.png",
+  "./apple-touch-icon-v2.png"
 ];
 
 self.addEventListener("install", (event) => {
