@@ -521,10 +521,10 @@ function buildShell(){
   $("closeDrawerBtn").onclick=closeDrawer;
   $("loginBtnTop").innerHTML=icon("key",15)+'<span id="loginLblTop">'+(userEmail?"خروج":"ورود مدیران")+"</span>";
   $("loginBtnTop").onclick=loginFlow;
-  $("nav").innerHTML=visibleSections().map(([id,t,ic])=>'<button data-sec="'+id+'" class="'+(id===curSec?"active":"")+'"><span class="ic">'+ic+'</span><span class="lbl">'+t+"</span></button>").join("");
+  $("nav").innerHTML=visibleSections().map(([id,t,ic])=>'<button data-sec="'+id+'" class="'+(id===curSec?"active":"")+'"><span class="ic">'+icon(ic,20)+'</span><span class="lbl">'+t+"</span></button>").join("");
   document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{showSec(b.dataset.sec);closeDrawer();});
   const bn=[["dashboard","داشبورد","dashboard"],["shops","دوکان‌ها","store"],["incomes","درآمد","up"],["expenses","مصارف","down"],["more","بیشتر","menu"]];
-  $("bottomNav").innerHTML=bn.map(([id,t,ic])=>'<button data-sec="'+id+'" class="'+(id===curSec?"active":"")+'"><span class="ic">'+ic+"</span>"+t+"</button>").join("");
+  $("bottomNav").innerHTML=bn.map(([id,t,ic])=>'<button data-sec="'+id+'" class="'+(id===curSec?"active":"")+'"><span class="ic">'+icon(ic,22)+"</span>"+t+"</button>").join("");
   document.querySelectorAll("#bottomNav button").forEach(b=>b.onclick=()=>{if(b.dataset.sec==="more")openDrawer();else showSec(b.dataset.sec);});
   $("sections").innerHTML=SECTIONS.map(([id])=>'<section id="sec-'+id+'" class="'+(id===curSec?"active":"")+'"></section>').join("");
   const ySel=$("selYear");ySel.innerHTML="";
