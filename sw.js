@@ -1,5 +1,5 @@
 // Service Worker مدیریت مارکت — نسخه‌دار
-const CACHE = "market-v16";
+const CACHE = "market-v17";
 const ASSETS = [
   "./",
   "./index.html",

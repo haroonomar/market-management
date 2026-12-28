@@ -73,7 +73,15 @@ input[type=color]{padding:2px;width:56px;height:40px}
 .btn:hover{filter:brightness(1.07)}
 .btn.ghost{background:var(--surface);color:var(--text);border:1px solid var(--border);font-weight:500}
 .btn.danger{background:var(--red);color:#fff}
-.btn.small{padding:5px 11px;font-size:13px}
+.btn.small{padding:5px 11px;font-size:13px;min-height:36px;white-space:nowrap;line-height:1.2}
+.rowBtns{display:flex;gap:6px;flex-wrap:nowrap;align-items:stretch}
+.rowBtns .btn{flex:1 1 0;min-width:64px;min-height:36px;padding:6px 8px}
+.cardBtns .btn{flex:1 1 0;min-height:36px;white-space:nowrap}
+.cardBtns .chip{align-self:center;flex:none}
+.histRow .btn{flex:none;min-width:76px;min-height:36px}
+.modalBtns .btn{flex:1 1 0;min-height:42px;white-space:nowrap}
+.toolbar .btn{min-height:40px}
+td .btn{vertical-align:middle}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
 .toolbar .sp{flex:1}
 .periodSel{display:flex;gap:6px;align-items:center}
@@ -743,7 +751,7 @@ function loginFlow(){
       const{data,error}=await sb.auth.signInWithPassword({email:fd.get("email").trim(),password:fd.get("password")});
       if(error)return mErr("ورود ناموفق: "+error.message);
       await checkAdmin(data.user.email,true);return true;
-    },{submitLabel:"ورود",extra:'<div class="meta" style="margin-top:12px">مدیر تازه‌ای که مدیر اصلی اضافه کرده: اول با همان ایمیل ثبت‌نام کن و رمز خودت را بساز، یا لینک تعیین رمز بگیر.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn ghost small" onclick="registerFlow()">ثبت‌نام و تعیین رمز</button><button type="button" class="btn ghost small" onclick="resetFlow()">ارسال لینک تعیین رمز</button></div>'});
+    },{submitLabel:"ورود",extra:'<div class="meta" style="margin-top:12px">مدیر تازه‌ای که مدیر اصلی اضافه کرده: اول با همان ایمیل ثبت‌نام کن و رمز خودت را بساز، یا لینک تعیین رمز بگیر.</div><div class="rowBtns" style="margin-top:8px"><button type="button" class="btn ghost small" onclick="registerFlow()">ثبت‌نام و تعیین رمز</button><button type="button" class="btn ghost small" onclick="resetFlow()">ارسال لینک تعیین رمز</button></div>'});
 }
 function registerFlow(){
   if(!sb){toast("اتصال به Supabase برقرار نیست.",true);return;}
@@ -1182,7 +1190,7 @@ function renderIncomes(){
   const list=F.incQ?rows.filter(r=>(r.category+" "+(r.note||"")).includes(F.incQ)):rows;
   const body=list.length?'<div class="tblwrap"><table><tr><th>تاریخ</th><th>دسته</th><th>شرح</th><th>روش</th><th>مبلغ</th><th class="admin-only"></th></tr>'+
     list.map(r=>"<tr><td>"+dateLabel(r.date)+"</td><td>"+esc(r.category)+(r.auto?' <span class="badge soft">خودکار</span>':"")+"</td><td>"+esc(r.note||"—")+"</td><td>"+esc(r.method||"—")+"</td><td><b>"+money(r.amount)+'</b></td><td class="admin-only">'+
-      (r.auto?"":'<button class="btn ghost small" onclick="editIncome(\''+r.id+'\')">ویرایش</button> <button class="btn danger small" onclick="delIncome(\''+r.id+'\')">حذف</button>')+"</td></tr>").join("")+"</table></div>"
+      (r.auto?"":'<div class="rowBtns"><button class="btn ghost small" onclick="editIncome(\''+r.id+'\')">ویرایش</button><button class="btn danger small" onclick="delIncome(\''+r.id+'\')">حذف</button></div>')+"</td></tr>").join("")+"</table></div>"
     :emptyHtml("درآمدی در این ماه ثبت نشده است.");
   $("sec-incomes").innerHTML=
     '<div class="cards">'+statCard("کرایه نقدی داده‌شده",rentCash,"green")+statCard("برق نقدی داده‌شده",elecCash,"green")+
@@ -1259,7 +1267,7 @@ function renderExpenses(){
   if(F.expCat)list=list.filter(e=>e.category===F.expCat);
   const body=list.length?'<div class="tblwrap"><table><tr><th>رسید</th><th>تاریخ</th><th>دسته</th><th>شرح</th><th>روش</th><th>مبلغ</th><th class="admin-only"></th></tr>'+
     list.map(e=>"<tr><td>"+(e.image?'<img class="receiptImg" src="'+e.image+'" onclick="viewImage(this.src)">':"—")+"</td><td>"+dateLabel(e.date)+"</td><td>"+esc(e.category)+"</td><td>"+esc(e.note||"—")+"</td><td>"+esc(e.method||"—")+"</td><td><b>"+money(e.amount)+'</b></td><td class="admin-only">'+
-      '<button class="btn ghost small" onclick="editExpense(\''+e.id+'\')">ویرایش</button> <button class="btn danger small" onclick="delExpense(\''+e.id+'\')">حذف</button></td></tr>').join("")+"</table></div>"
+      '<div class="rowBtns"><button class="btn ghost small" onclick="editExpense(\''+e.id+'\')">ویرایش</button><button class="btn danger small" onclick="delExpense(\''+e.id+'\')">حذف</button></div></td></tr>').join("")+"</table></div>"
     :emptyHtml("مصرفی با این فیلتر در این ماه نیست.");
   $("sec-expenses").innerHTML=
     '<div class="cards">'+
