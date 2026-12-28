@@ -263,7 +263,8 @@ const MONTHS=["حمل","ثور","جوزا","سرطان","اسد","سنبله","�
 const SHOP_STATUS=["کرایه‌ای","خالی","رزرو","ترمیم","غیرفعال"];
 const METHODS=["نقد","بانک","حواله","دیگر"];
 const DEF_INC_CATS=["کرایه دوکان","برق دوکان","پارکینگ","درآمد دیگر"];
-const DEF_EXP_CATS=["برق","معاشات","نگهداری","نظافت","امنیت","آب","مالیات","ترمیمات","دیگر"];
+const DEF_EXP_CATS=["معاشات","مالیات","ترمیمات","مصارف دیگر","مصارف ماشین","برق","مصارف باغ","مصارف رستورانت","قرض","قرض خانه‌ها"];
+const OLD_REMOVED_EXP_CATS=["نگهداری","نظافت","امنیت","آب","دیگر"];
 const ICON_PATHS={
 dashboard:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
 store:'<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>',
@@ -284,7 +285,7 @@ const icon=(n,sz)=>'<svg viewBox="0 0 24 24" width="'+(sz||20)+'" height="'+(sz|
 const SECTIONS=[
  ["dashboard","داشبورد","dashboard"],["shops","مدیریت دوکان‌ها","store"],
  ["incomes","درآمد","up"],["expenses","مصارف","down"],
- ["debts","بدهی‌ها","coins"],["monthly","گزارش‌های ماهانه","cal"],["annual","گزارش‌های سالانه","chart"],
+ ["debts","قرض‌ها","coins"],["monthly","گزارش‌های ماهانه","cal"],["annual","گزارش‌های سالانه","chart"],
  ["users","مدیریت کاربران","users"],["settings","تنظیمات سیستم","settings"]];
 const GUEST_SECTIONS=SECTIONS.slice(0,7).map(s=>s[0]);
 const SETUP_SQL=`create table if not exists public.market_admins (email text primary key, role text not null default 'manager' check (role in ('main','manager')), created_at timestamptz not null default now());
@@ -638,6 +639,9 @@ function normalizeState(data){
   st.settings=Object.assign(emptyState().settings,(data&&data.settings)||{});
   ["shops","rentBills","electricityBills","incomes","expenses","debts","incomeCats","expenseCats","closedMonths","activity"]
     .forEach(k=>{if(!Array.isArray(st[k]))st[k]=[];});
+  // مهاجرت دسته‌های مصارف: پیش‌فرض‌های حذف‌شده از فهرست کنار می‌روند،
+  // دسته‌های سفارشی مدیر می‌مانند و مصارف ثبت‌شده دست نمی‌خورند.
+  st.expenseCats=[...new Set(st.expenseCats.filter(c=>c&&!DEF_EXP_CATS.includes(c)&&!OLD_REMOVED_EXP_CATS.includes(c)))];
   return st;
 }
 async function init(){
@@ -750,7 +754,7 @@ function renderDashboard(){
   const bigCards=
     statCard("جملهٔ درآمد ماه",st.totalInc,"green","کرایه و برق داده‌شدهٔ دوکان‌ها + درآمد دیگر")+
     statCard("جملهٔ مصارف ماه",st.exp,"red","مصارف ثبت‌شده این ماه")+
-    statCard("بدهی‌های ثبت‌شدهٔ ماه",st.debtRegistered,st.debtRegistered>0?"amber":"","باقی‌مانده همهٔ بدهی‌ها: "+money(st.debtRemain));
+    statCard("قرض‌های ثبت‌شدهٔ ماه",st.debtRegistered,st.debtRegistered>0?"amber":"","باقی‌مانده همهٔ قرض‌ها: "+money(st.debtRemain));
   const cards=
     statCard("کرایه مورد انتظار",st.rentExp)+
     statCard("کرایه داده‌شده",st.rentCash,"green",pctOf(st.rentPaid,st.rentExp)+"٪ سندهای ماه داده شده")+
@@ -759,7 +763,7 @@ function renderDashboard(){
     statCard("برق داده‌شده",st.elecCash,"green",pctOf(st.elecPaid,st.elecExp)+"٪ بل‌های ماه داده شده")+
     statCard("باقی‌مانده برق",st.elecRem,st.elecRem>0?"amber":"")+
     statCard("درآمد دیگر ماه",st.otherInc)+
-    statCard("پرداخت بدهی ماه",st.debtPaid)+
+    statCard("پرداخت قرض ماه",st.debtPaid)+
     statCard("مطالبات باقی‌مانده (همه ماه‌ها)",st.claims,st.claims>0?"amber":"")+
     statCard("جریان نقدی خالص ماه",st.net,st.net>=0?"green":"red");
   let mx=1;const months=[];
@@ -777,7 +781,7 @@ function renderDashboard(){
     '<div class="meta"><span class="dot" style="background:var(--green)"></span> پرداخت کامل: '+nPaid+'<br><span class="dot" style="background:var(--amber)"></span> پرداخت جزئی: '+nPart+'<br><span class="dot" style="background:var(--red)"></span> پرداخت نشده: '+nUn+"</div></div>";
   const expItems=S.expenses.filter(e=>e.date&&e.date.startsWith(pk()));
   const debts=S.debts.map(d=>({d,rem:remainingOf(d)})).filter(x=>x.rem>0).sort((a,b)=>b.rem-a.rem).slice(0,6);
-  const debtHtml=debts.length?debts.map(({d,rem})=>'<div class="hbar"><span class="nm">'+esc(d.title)+'</span><div class="bar"><i style="width:'+pctOf(paidOf(d),+d.amount||0)+'%;background:var(--amber)"></i></div><b>'+money(rem)+"</b></div>").join(""):'<div class="meta">بدهی باقی‌مانده‌ای نیست.</div>';
+  const debtHtml=debts.length?debts.map(({d,rem})=>'<div class="hbar"><span class="nm">'+esc(d.title)+'</span><div class="bar"><i style="width:'+pctOf(paidOf(d),+d.amount||0)+'%;background:var(--amber)"></i></div><b>'+money(rem)+"</b></div>").join(""):'<div class="meta">قرض باقی‌مانده‌ای نیست.</div>';
   $("sec-dashboard").innerHTML='<div class="secHead"><div><h3>داشبورد مالی '+periodLabel(pk())+'</h3><div class="meta">'+S.shops.length+' دوکان ثبت‌شده</div></div></div><div class="cards big3">'+bigCards+"</div><div class=\"cards\">"+cards+"</div>"+
     '<div class="card"><h4>درآمد و مصارف سال '+period.y+'</h4><div class="legend"><span><span class="dot" style="background:var(--green)"></span> درآمد</span><span><span class="dot" style="background:var(--red)"></span> مصارف</span></div><div class="chart">'+chart+"</div></div>"+
     '<div class="grid2"><div class="card"><h4>وضعیت پرداخت دوکان‌ها — '+periodLabel(pk())+"</h4>"+donut+"</div>"+
@@ -786,10 +790,10 @@ function renderDashboard(){
     '<div class="kv"><span>برق داده‌شده</span><b>'+money(st.elecCash)+'</b></div>'+
     '<div class="kv"><span>درآمد دیگر</span><b>'+money(st.otherInc)+'</b></div>'+
     '<div class="kv"><span>مجموع درآمد</span><b>'+money(st.totalInc)+"</b></div></div></div>"+
-    '<div class="grid2"><div class="card"><h4>بدهی‌ها — '+periodLabel(pk())+"</h4>"+
-    '<div class="kv"><span>بدهی ثبت‌شده این ماه</span><b>'+money(st.debtRegistered)+'</b></div>'+
-    '<div class="kv"><span>پرداخت بدهی این ماه</span><b>'+money(st.debtPaid)+'</b></div>'+
-    '<div class="kv"><span>باقی‌مانده کل بدهی‌ها</span><b>'+money(st.debtRemain)+"</b></div>"+debtHtml+"</div>"+
+    '<div class="grid2"><div class="card"><h4>قرض‌ها — '+periodLabel(pk())+"</h4>"+
+    '<div class="kv"><span>قرض ثبت‌شده این ماه</span><b>'+money(st.debtRegistered)+'</b></div>'+
+    '<div class="kv"><span>پرداخت قرض این ماه</span><b>'+money(st.debtPaid)+'</b></div>'+
+    '<div class="kv"><span>باقی‌مانده کل قرض‌ها</span><b>'+money(st.debtRemain)+"</b></div>"+debtHtml+"</div>"+
     '<div class="card"><h4>مصارف — '+periodLabel(pk())+"</h4>"+
     '<div class="kv"><span>مجموع مصارف این ماه</span><b>'+money(st.exp)+"</b></div>"+
     catBars(expItems,"category","var(--red)")+"</div></div>";
@@ -1251,7 +1255,7 @@ function delExpense(id){
     S.expenses=S.expenses.filter(x=>x.id!==id);logActivity("حذف مصرف");toast("حذف شد.");
   });
 }
-/* ===== بدهی‌ها ===== */
+/* ===== قرض‌ها ===== */
 function debtStatus(d){
   const rem=remainingOf(d);
   if(rem===0)return'<span class="badge green">تسویه‌شده</span>';
@@ -1271,29 +1275,29 @@ function renderDebts(){
     return '<div class="shopCard"><div class="shopTop"><div class="shopImg">"+icon("coins",28)+"</div>'+
       '<div style="flex:1;min-width:0"><h5>'+esc(d.title)+"</h5>"+debtStatus(d)+
       '<div class="meta">'+(d.person?"طرف: "+esc(d.person)+"<br>":"")+(d.date?"تاریخ: "+dateLabel(d.date):"")+"</div></div></div>"+
-      '<div class="kv"><span>اصل بدهی</span><b>'+money(d.amount)+'</b></div>'+
+      '<div class="kv"><span>اصل قرض</span><b>'+money(d.amount)+'</b></div>'+
       '<div class="kv"><span>پرداخت‌شده</span><b>'+money(dPaid)+'</b></div>'+
       '<div class="kv"><span>پرداخت این ماه</span><b>'+money(thisMonth)+'</b></div>'+
       '<div class="kv"><span>باقی‌مانده</span><b>'+money(dRem)+"</b></div>"+
       progHtml(dPaid,+d.amount||0)+
-      '<div class="meta">سهم از پرداخت بدهی این ماه: '+share+"٪</div>"+
+      '<div class="meta">سهم از پرداخت قرض این ماه: '+share+"٪</div>"+
       '<div class="cardBtns">'+(dRem>0?'<button class="btn small admin-only" onclick="payDebt(\''+d.id+'\')">ثبت پرداخت</button>':"")+
       '<button class="btn ghost small" onclick="debtHistory(\''+d.id+'\')">سوابق</button>'+
       '<button class="btn ghost small admin-only" onclick="editDebt(\''+d.id+'\')">ویرایش</button>'+
       '<button class="btn danger small admin-only" onclick="delDebt(\''+d.id+'\')">حذف</button></div></div>';
   }).join("");
   $("sec-debts").innerHTML=
-    '<div class="cards">'+statCard("مجموع بدهی‌ها",total)+statCard("پرداخت‌شده",paid,"green",pctOf(paid,total)+"٪")+
-    statCard("باقی‌مانده",rem,rem>0?"amber":"")+statCard("پرداخت بدهی این ماه",monthPaid)+"</div>"+
-    '<div class="toolbar"><span class="sp"></span><button class="btn admin-only" onclick="editDebt()">+ بدهی تازه</button></div>'+
-    (S.debts.length?'<div class="gridCards">'+cards+"</div>":emptyHtml("بدهی‌ای ثبت نشده است."));
+    '<div class="cards">'+statCard("مجموع قرض‌ها",total)+statCard("پرداخت‌شده",paid,"green",pctOf(paid,total)+"٪")+
+    statCard("باقی‌مانده",rem,rem>0?"amber":"")+statCard("پرداخت قرض این ماه",monthPaid)+"</div>"+
+    '<div class="toolbar"><span class="sp"></span><button class="btn admin-only" onclick="editDebt()">+ قرض تازه</button></div>'+
+    (S.debts.length?'<div class="gridCards">'+cards+"</div>":emptyHtml("قرضی ثبت نشده است."));
 }
 function editDebt(id){
   if(!guard())return;
   const d=id?S.debts.find(x=>x.id===id):null;
-  openModal(d?"ویرایش بدهی":"بدهی تازه",
-    '<label>عنوان بدهی *</label><input name="title" required value="'+esc(d?d.title:"")+'">'+
-    '<label>طرف بدهی (شخص/شرکت)</label><input name="person" value="'+esc(d?d.person||"":"")+'">'+
+  openModal(d?"ویرایش قرض":"قرض تازه",
+    '<label>عنوان قرض *</label><input name="title" required value="'+esc(d?d.title:"")+'">'+
+    '<label>طرف قرض (شخص/شرکت)</label><input name="person" value="'+esc(d?d.person||"":"")+'">'+
     '<label>اصل مبلغ ('+esc(cur())+')</label><input name="amount" type="number" min="1" step="1" required value="'+(d?d.amount:"")+'">'+
     dateInputs("d",d?d.date:null),
     fd=>{
@@ -1301,20 +1305,20 @@ function editDebt(id){
       const data={title:fd.get("title").trim(),person:fd.get("person").trim(),amount:intVal(fd,"amount"),date:date};
       if(!data.title)return mErr("عنوان الزامی است.");
       if(data.amount<=0)return mErr("مبلغ باید بیشتر از صفر باشد.");
-      if(d&&data.amount<paidOf(d))return mErr("اصل بدهی از پرداخت‌شده کمتر نمی‌شود.");
+      if(d&&data.amount<paidOf(d))return mErr("اصل قرض از پرداخت‌شده کمتر نمی‌شود.");
       if(d)Object.assign(d,data);else S.debts.push(Object.assign({id:uid(),payments:[]},data));
-      logActivity((d?"ویرایش":"ثبت")+" بدهی "+data.title);
-      save();renderAll();toast("بدهی ذخیره شد.");
+      logActivity((d?"ویرایش":"ثبت")+" قرض "+data.title);
+      save();renderAll();toast("قرض ذخیره شد.");
     });
 }
 function payDebt(id){
   const d=S.debts.find(x=>x.id===id);if(!d)return;
-  payModal(d,"بدهی "+d.title);
+  payModal(d,"قرض "+d.title);
 }
 function debtHistory(id){
   const d=S.debts.find(x=>x.id===id);if(!d)return;
   openModal("سوابق پرداخت — "+d.title,
-    '<div class="kv"><span>اصل بدهی</span><b>'+money(d.amount)+'</b></div>'+
+    '<div class="kv"><span>اصل قرض</span><b>'+money(d.amount)+'</b></div>'+
     '<div class="kv"><span>پرداخت‌شده</span><b>'+money(paidOf(d))+'</b></div>'+
     '<div class="kv"><span>باقی‌مانده</span><b>'+money(remainingOf(d))+"</b></div>"+
     "<h4 style='margin:14px 0 6px'>پرداخت‌ها</h4>"+paymentsListHtml(d,"debt"),
@@ -1322,8 +1326,8 @@ function debtHistory(id){
 }
 function delDebt(id){
   const d=S.debts.find(x=>x.id===id);if(!d)return;
-  confirmDel("بدهی «"+d.title+"» حذف شود؟"+((d.payments||[]).length?" برای آن پرداخت ثبت شده است.":""),()=>{
-    S.debts=S.debts.filter(x=>x.id!==id);logActivity("حذف بدهی "+d.title);toast("حذف شد.");
+  confirmDel("قرض «"+d.title+"» حذف شود؟"+((d.payments||[]).length?" برای آن پرداخت ثبت شده است.":""),()=>{
+    S.debts=S.debts.filter(x=>x.id!==id);logActivity("حذف قرض "+d.title);toast("حذف شد.");
   });
 }
 
@@ -1335,7 +1339,7 @@ function monthlySummaryRows(p){
    ["برق مورد انتظار",st.elecExp],["برق داده‌شده (درآمد)",st.elecCash],["باقی‌مانده برق",st.elecRem],
    ["درآمد دیگر",st.otherInc],["مجموع درآمد",st.totalInc],
    ["مصارف این ماه",st.exp],
-   ["بدهی ثبت‌شده این ماه",st.debtRegistered],["پرداخت بدهی این ماه",st.debtPaid],["باقی‌مانده کل بدهی‌ها",st.debtRemain],
+   ["قرض ثبت‌شده این ماه",st.debtRegistered],["پرداخت قرض این ماه",st.debtPaid],["باقی‌مانده کل قرض‌ها",st.debtRemain],
    ["جریان نقدی خالص",st.net],
    ["مطالبات همه ماه‌ها",st.claims],
    ["تعداد دوکان‌ها",S.shops.length],
@@ -1474,7 +1478,7 @@ function annualReportHtml(){
   const tot=k=>rows.reduce((s,r)=>s+r[k],0);
   return "<h2 style='margin:0 0 4px'>گزارش سالانه "+esc(S.settings.marketName||"مارکت")+" — سال "+annualYear+"</h2>"+
   "<div style='color:#666;margin-bottom:12px'>واحد پول: "+esc(cur())+"</div>"+
-  "<table><tr>"+["ماه","کرایه مورد انتظار","کرایه داده‌شده","برق مورد انتظار","برق داده‌شده","درآمد دیگر","مجموع درآمد","مصارف","پرداخت بدهی","خالص"].map(h=>"<th>"+h+"</th>").join("")+"</tr>"+
+  "<table><tr>"+["ماه","کرایه مورد انتظار","کرایه داده‌شده","برق مورد انتظار","برق داده‌شده","درآمد دیگر","مجموع درآمد","مصارف","پرداخت قرض","خالص"].map(h=>"<th>"+h+"</th>").join("")+"</tr>"+
   rows.map(r=>"<tr><td>"+MONTHS[r.m-1]+"</td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td>"+fmt(r[k])+"</td>").join("")+"</tr>").join("")+
   "<tr><td><b>مجموع سال</b></td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td><b>"+fmt(tot(k))+"</b></td>").join("")+"</tr></table>";
 }
@@ -1487,14 +1491,14 @@ function renderAnnual(){
     '<div class="b" title="مصارف '+esc(money(r.exp))+'" style="height:'+Math.round(r.exp/mx*140)+'px;background:var(--red)"></div></div>'+MONTHS[r.m-1]+"</div>").join("");
   const floors=[...new Set(S.shops.map(s=>s.floor))].sort((a,b)=>a-b);
   const years=[];for(let y=todayJ[0]-7;y<=todayJ[0]+7;y++)years.push(y);
-  const table='<div class="tblwrap"><table><tr><th>ماه</th><th>کرایه مورد انتظار</th><th>کرایه داده‌شده</th><th>برق مورد انتظار</th><th>برق داده‌شده</th><th>درآمد دیگر</th><th>مجموع درآمد</th><th>مصارف</th><th>پرداخت بدهی</th><th>خالص</th></tr>'+
+  const table='<div class="tblwrap"><table><tr><th>ماه</th><th>کرایه مورد انتظار</th><th>کرایه داده‌شده</th><th>برق مورد انتظار</th><th>برق داده‌شده</th><th>درآمد دیگر</th><th>مجموع درآمد</th><th>مصارف</th><th>پرداخت قرض</th><th>خالص</th></tr>'+
     rows.map(r=>"<tr><td>"+MONTHS[r.m-1]+"</td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td>"+fmt(r[k])+"</td>").join("")+"</tr>").join("")+
     "<tr><td><b>مجموع سال</b></td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td><b>"+fmt(tot(k))+"</b></td>").join("")+"</tr></table></div>";
   const mobileCards='<div class="gridCards" style="margin-top:14px">'+rows.map(r=>
     '<div class="shopCard"><h5>'+MONTHS[r.m-1]+" "+annualYear+"</h5>"+
     '<div class="kv"><span>مجموع درآمد</span><b>'+money(r.total)+'</b></div>'+
     '<div class="kv"><span>مصارف</span><b>'+money(r.exp)+'</b></div>'+
-    '<div class="kv"><span>پرداخت بدهی</span><b>'+money(r.debtPaid)+'</b></div>'+
+    '<div class="kv"><span>پرداخت قرض</span><b>'+money(r.debtPaid)+'</b></div>'+
     '<div class="kv"><span>خالص</span><b>'+money(r.net)+"</b></div></div>").join("")+"</div>";
   $("sec-annual").innerHTML=
     '<div class="toolbar"><select onchange="annualYear=+this.value;renderAnnual()">'+
@@ -1510,13 +1514,13 @@ function renderAnnual(){
     '<span class="sp"></span><button class="btn ghost" onclick="downloadAnnualCsv()">CSV</button>'+
     '<button class="btn ghost" onclick="printReport(\'annual\')">نسخه چاپی</button></div>'+
     '<div class="cards">'+statCard("مجموع درآمد سال",tot("total"),"green")+statCard("مصارف سال",tot("exp"),"red")+
-    statCard("پرداخت بدهی سال",tot("debtPaid"))+statCard("خالص سال",tot("net"),tot("net")>=0?"green":"red")+"</div>"+
+    statCard("پرداخت قرض سال",tot("debtPaid"))+statCard("خالص سال",tot("net"),tot("net")>=0?"green":"red")+"</div>"+
     '<div class="card"><h4>درآمد و مصارف ماهانه — '+annualYear+'</h4><div class="legend"><span><span class="dot" style="background:var(--green)"></span> درآمد</span><span><span class="dot" style="background:var(--red)"></span> مصارف</span></div><div class="chart">'+chart+"</div></div>"+
     '<div class="card"><h4>جدول ۱۲ ماه</h4>'+table+mobileCards+"</div>";
 }
 function downloadAnnualCsv(){
   const rows=[["گزارش سالانه",S.settings.marketName||"مارکت","سال "+annualYear],
-  ["ماه","کرایه مورد انتظار","کرایه داده‌شده","برق مورد انتظار","برق داده‌شده","درآمد دیگر","مجموع درآمد","مصارف","پرداخت بدهی","خالص"]];
+  ["ماه","کرایه مورد انتظار","کرایه داده‌شده","برق مورد انتظار","برق داده‌شده","درآمد دیگر","مجموع درآمد","مصارف","پرداخت قرض","خالص"]];
   annualRows().forEach(r=>rows.push([MONTHS[r.m-1],r.rentExp,r.rentPaid,r.elecExp,r.elecPaid,r.other,r.total,r.exp,r.debtPaid,r.net]));
   downloadCsvFile("annual-"+annualYear+".csv",rows);
   toast("CSV دانلود شد.");
@@ -1531,7 +1535,7 @@ async function renderUsers(){
   (isMainAdmin?'<button class="btn" onclick="addAdmin()">+ افزودن مدیر با ایمیل</button>':'')+'</div>'+
   '<div class="meta" style="margin-bottom:12px">'+
   (isMainAdmin?"تو مدیر اصلی هستی: می‌توانی مدیر تازه اضافه یا حذف کنی. مدیر تازه بعد از افزودن، از دکمه «ورود مدیران» با همان ایمیل ثبت‌نام و رمز خودش را می‌سازد (یا لینک تعیین رمز می‌گیرد)."
-              :"تو مدیر هستی: همه اطلاعات برنامه (دوکان، کرایه، برق، درآمد، مصارف و بدهی) را می‌توانی ویرایش کنی، اما افزودن یا حذف مدیر فقط کار مدیر اصلی است.")+
+              :"تو مدیر هستی: همه اطلاعات برنامه (دوکان، کرایه، برق، درآمد، مصارف و قرض) را می‌توانی ویرایش کنی، اما افزودن یا حذف مدیر فقط کار مدیر اصلی است.")+
   ' مهمان‌ها بدون ورود فقط مشاهده می‌کنند و نمی‌توانند تغییر دهند.</div>'+
   '<div id="adminsBox">'+(adminsCache===null?"در حال خواندن فهرست مدیران…":"")+"</div>";
   if(adminsCache===null&&sb){
