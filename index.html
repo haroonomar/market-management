@@ -221,6 +221,29 @@ aside{height:100vh;height:100dvh;max-height:100dvh}
   .debtCard .cardBtns{flex-wrap:nowrap;gap:5px;padding-top:3px}
   .debtCard .cardBtns .btn{flex:1;min-height:36px;padding:6px 2px;font-size:12px;border-radius:9px;white-space:nowrap}
 }
+
+/* لیست کشویی سفارشی زیبا (جایگزین select بومی) */
+.csWrap{position:relative;display:inline-block;vertical-align:middle}
+.modal .csWrap,.modal .row .csWrap,.modal .row3 .csWrap{display:block;width:100%}
+.toolbar .csWrap{flex:0 1 auto}
+.periodSel .csWrap{flex:none}
+.csWrap>select{position:absolute!important;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.csBtn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;background:linear-gradient(180deg,var(--surface2),var(--surface));color:var(--text);border:1px solid var(--border);border-radius:11px;padding:8px 12px;font-family:inherit;font-size:14px;text-align:right;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);transition:border-color .15s,box-shadow .15s}
+.csBtn:hover{border-color:var(--accent)}
+.csBtn:focus-visible,.csWrap.open .csBtn{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.csBtn:disabled{opacity:.55;cursor:not-allowed}
+.csBtn .csLbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.csBtn .csChev{flex:none;width:16px;height:16px;color:var(--accent2);transition:transform .18s}
+.csWrap.open .csChev{transform:rotate(180deg)}
+.csPanel{position:fixed;z-index:300;background:var(--sidebar);border:1px solid var(--border);border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.5);padding:6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--accent) transparent;animation:csIn .14s ease}
+@keyframes csIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.csPanel::-webkit-scrollbar{width:8px}.csPanel::-webkit-scrollbar-thumb{background:var(--accent);border-radius:6px}
+.csOpt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:none;border:0;color:var(--text);font-family:inherit;font-size:14.5px;text-align:right;padding:11px 12px;border-radius:10px;cursor:pointer}
+.csOpt:hover{background:var(--surface2)}
+.csOpt.sel{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent2);font-weight:700}
+.csOpt .csCheck{flex:none;width:17px;height:17px;color:var(--accent2);visibility:hidden}
+.csOpt.sel .csCheck{visibility:visible}
+.csOpt:disabled{opacity:.45;cursor:not-allowed}
 @media print{
   aside,header,#bottomNav,.toolbar,.cardBtns,.noPrint{display:none!important}
   main{margin:0!important}.content{padding:0;max-width:none}
@@ -487,10 +510,11 @@ function openModal(title,bodyHtml,onSubmit,opts){
     if(!modalSubmit){closeModal();return;}
     const r=await modalSubmit(new FormData(e.target));
     if(r!==false)closeModal();};
+  enhanceSelects();
   if(opts.onOpen)opts.onOpen();
 }
 function mErr(msg){const e=$("mErr");if(e)e.textContent=msg;return false;}
-function closeModal(){$("modalBg").style.display="none";if(typeof unlockScroll==="function")unlockScroll();}
+function closeModal(){if(typeof csClose==="function")csClose();$("modalBg").style.display="none";if(typeof unlockScroll==="function")unlockScroll();}
 function confirmModal(msg,onYes){
   openModal("تأیید",'<p style="line-height:2">'+esc(msg)+"</p>",()=>{onYes();},{submitLabel:"بله، انجام شود",cancelLabel:"انصراف"});
 }
@@ -619,7 +643,7 @@ function stepMonth(d){
 function openDrawer(){$("sidebar").classList.add("open");$("scrim").classList.add("show");}
 function closeDrawer(){$("sidebar").classList.remove("open");$("scrim").classList.remove("show");$("scrim").style.display="";}
 function unlockScroll(){document.documentElement.style.overflowY="auto";document.body.style.overflowY="auto";document.body.style.position="";document.body.style.height="auto";}
-function syncHeader(){
+function syncHeader(){if(typeof enhanceSelects==="function")enhanceSelects();
   const sec=SECTIONS.find(s=>s[0]===curSec);
   $("secTitle").textContent=sec?sec[1]:"";
   $("secMonth").textContent=MONTHS[period.m-1]+" "+period.y+(isClosed(pk())?" — ماه بسته شده":"");
@@ -649,7 +673,7 @@ function applyTheme(){
 function applyBrand(){
   $("brandName").textContent=S.settings.marketName||"مارکت";
   document.title="مدیریت و حسابداری "+(S.settings.marketName||"مارکت");
-  const logoHtml=S.settings.logo?'<img src="'+S.settings.logo+'" alt="">':icon("building",24);$("logoBox").innerHTML=logoHtml;$("logoBoxM").innerHTML=logoHtml;$("brandNameM").textContent=S.settings.marketName||"مارکت";
+  const logoHtml='<img src="'+(S.settings.logo||"./logo.jpg")+'" alt="لوگوی مارکت">';$("logoBox").innerHTML=logoHtml;$("logoBoxM").innerHTML=logoHtml;$("brandNameM").textContent=S.settings.marketName||"مارکت";
   applyTheme();
 }
 function showSetup(msg){
@@ -780,7 +804,7 @@ function renderDashboard(){
   const bigCards=
     statCard("جملهٔ درآمد ماه",st.totalInc,"green","کرایه و برق داده‌شدهٔ دوکان‌ها + درآمد دیگر")+
     statCard("جملهٔ مصارف ماه",st.exp,"red","مصارف ثبت‌شده این ماه")+
-    statCard("قرض‌های ثبت‌شدهٔ ماه",st.debtRegistered,st.debtRegistered>0?"amber":"","باقی‌مانده همهٔ قرض‌ها: "+money(st.debtRemain));
+    statCard("قرض‌های داده‌شده در این ماه",st.debtPaid,st.debtPaid>0?"amber":"","باقی‌مانده همهٔ قرض‌ها: "+money(st.debtRemain));
   const cards=
     statCard("کرایه مورد انتظار",st.rentExp)+
     statCard("کرایه داده‌شده",st.rentCash,"green",pctOf(st.rentPaid,st.rentExp)+"٪ سندهای ماه داده شده")+
@@ -789,8 +813,8 @@ function renderDashboard(){
     statCard("برق داده‌شده",st.elecCash,"green",pctOf(st.elecPaid,st.elecExp)+"٪ بل‌های ماه داده شده")+
     statCard("باقی‌مانده برق",st.elecRem,st.elecRem>0?"amber":"")+
     statCard("درآمد دیگر ماه",st.otherInc)+
-    statCard("پرداخت قرض ماه",st.debtPaid)+
-    statCard("مطالبات باقی‌مانده (همه ماه‌ها)",st.claims,st.claims>0?"amber":"")+
+    statCard("قرض‌های باقی‌مانده",st.debtRemain,st.debtRemain>0?"amber":"")+
+    '<div class="stat'+(st.debtRemainUsd>0?" amber":"")+'"><span>قرض‌های دلاری باقی‌مانده</span><b>'+moneyCur(st.debtRemainUsd,"USD")+'</b></div>'+
     statCard("جریان نقدی خالص ماه",st.net,st.net>=0?"green":"red");
   let mx=1;const months=[];
   for(let m=1;m<=12;m++){const s=periodStats(pkey(period.y,m));months.push(s);mx=Math.max(mx,s.totalInc,s.exp);}
@@ -817,9 +841,9 @@ function renderDashboard(){
     '<div class="kv"><span>درآمد دیگر</span><b>'+money(st.otherInc)+'</b></div>'+
     '<div class="kv"><span>مجموع درآمد</span><b>'+money(st.totalInc)+"</b></div></div></div>"+
     '<div class="grid2"><div class="card"><h4>قرض‌ها — '+periodLabel(pk())+"</h4>"+
-    '<div class="kv"><span>قرض ثبت‌شده این ماه</span><b>'+money(st.debtRegistered)+'</b></div>'+
-    '<div class="kv"><span>پرداخت قرض این ماه</span><b>'+money(st.debtPaid)+'</b></div>'+
-    '<div class="kv"><span>باقی‌مانده کل قرض‌ها</span><b>'+money(st.debtRemain)+"</b></div>"+debtHtml+"</div>"+
+    '<div class="kv"><span>قرض‌های داده‌شده در این ماه</span><b>'+money(st.debtPaid)+'</b></div>'+
+    '<div class="kv"><span>قرض‌های باقی‌مانده</span><b>'+money(st.debtRemain)+'</b></div>'+
+    '<div class="kv"><span>قرض‌های دلاری باقی‌مانده</span><b>'+moneyCur(st.debtRemainUsd,"USD")+"</b></div>"+debtHtml+"</div>"+
     '<div class="card"><h4>مصارف — '+periodLabel(pk())+"</h4>"+
     '<div class="kv"><span>مجموع مصارف این ماه</span><b>'+money(st.exp)+"</b></div>"+
     catBars(expItems,"category","var(--red)")+"</div></div>";
@@ -1367,9 +1391,8 @@ function monthlySummaryRows(p){
    ["برق مورد انتظار",st.elecExp],["برق داده‌شده (درآمد)",st.elecCash],["باقی‌مانده برق",st.elecRem],
    ["درآمد دیگر",st.otherInc],["مجموع درآمد",st.totalInc],
    ["مصارف این ماه",st.exp],
-   ["قرض ثبت‌شده این ماه",st.debtRegistered],["پرداخت قرض این ماه",st.debtPaid],["باقی‌مانده کل قرض‌ها",st.debtRemain],
+   ["قرض‌های داده‌شده در این ماه",st.debtPaid],["قرض‌های باقی‌مانده",st.debtRemain],["قرض‌های دلاری باقی‌مانده (دالر)",st.debtRemainUsd],
    ["جریان نقدی خالص",st.net],
-   ["مطالبات همه ماه‌ها",st.claims],
    ["تعداد دوکان‌ها",S.shops.length],
    ["دوکان‌های کرایه‌ای",S.shops.filter(s=>s.status==="کرایه‌ای").length],
    ["وضعیت ماه",isClosed(p)?"بسته":"باز"]];
@@ -1693,6 +1716,69 @@ async function restoreJson(input){
   }catch(e){toast("بازیابی ناموفق: "+e.message,true);}
   input.value="";
 }
+
+/* ===== لیست کشویی سفارشی: select بومی پنهان می‌ماند تا فرم و onchange مثل قبل کار کند ===== */
+let csOpenWrap=null;
+function csSync(sel){
+  const wrap=sel.closest(".csWrap");if(!wrap)return;
+  const btn=wrap.querySelector(".csBtn"),lbl=wrap.querySelector(".csLbl");
+  const opt=sel.options[sel.selectedIndex];
+  const txt=opt?opt.textContent:"—";if(lbl&&lbl.textContent!==txt)lbl.textContent=txt;
+  if(btn)btn.disabled=!!sel.disabled;
+}
+function csClose(){
+  document.querySelectorAll(".csPanel").forEach(x=>x.remove());
+  if(csOpenWrap)csOpenWrap.classList.remove("open");
+  csOpenWrap=null;
+}
+function csOpen(wrap,sel,btn){
+  const wasOpen=csOpenWrap===wrap;csClose();if(wasOpen||sel.disabled)return;
+  const panel=document.createElement("div");panel.className="csPanel";panel.setAttribute("role","listbox");
+  [...sel.options].forEach(o=>{
+    const b=document.createElement("button");b.type="button";b.className="csOpt"+(o.selected?" sel":"");
+    b.disabled=!!o.disabled;b.setAttribute("role","option");b.setAttribute("aria-selected",o.selected?"true":"false");
+    const t=document.createElement("span");t.textContent=o.textContent;
+    b.innerHTML='<svg class="csCheck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+    b.prepend(t);
+    b.onclick=()=>{
+      sel.value=o.value;csSync(sel);csClose();
+      sel.dispatchEvent(new Event("input",{bubbles:true}));
+      sel.dispatchEvent(new Event("change",{bubbles:true}));
+      csSync(sel);
+    };
+    panel.appendChild(b);
+  });
+  document.body.appendChild(panel);
+  const r=btn.getBoundingClientRect();
+  const w=Math.max(r.width,190);
+  panel.style.width=Math.min(w,window.innerWidth-16)+"px";
+  panel.style.left=Math.max(8,Math.min(r.left,window.innerWidth-panel.offsetWidth-8))+"px";
+  const below=window.innerHeight-r.bottom-12,above=r.top-12;
+  if(below>=180||below>=above){panel.style.top=(r.bottom+6)+"px";panel.style.maxHeight=Math.min(320,Math.max(120,below))+"px";}
+  else{panel.style.maxHeight=Math.min(320,Math.max(120,above))+"px";panel.style.top=Math.max(8,r.top-panel.offsetHeight-6)+"px";}
+  wrap.classList.add("open");csOpenWrap=wrap;
+  const selOpt=panel.querySelector(".csOpt.sel");if(selOpt)selOpt.scrollIntoView({block:"center"});
+}
+function enhanceSelect(sel){
+  if(sel.dataset.csDone){csSync(sel);return;}
+  sel.dataset.csDone="1";
+  const wrap=document.createElement("span");wrap.className="csWrap";
+  sel.parentNode.insertBefore(wrap,sel);wrap.appendChild(sel);
+  const btn=document.createElement("button");btn.type="button";btn.className="csBtn";
+  btn.setAttribute("aria-haspopup","listbox");
+  if(sel.getAttribute("aria-label"))btn.setAttribute("aria-label",sel.getAttribute("aria-label"));
+  btn.innerHTML='<span class="csLbl"></span><svg class="csChev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+  btn.onclick=e=>{e.stopPropagation();csOpen(wrap,sel,btn);};
+  wrap.appendChild(btn);
+  sel.addEventListener("change",()=>csSync(sel));
+  csSync(sel);
+}
+function enhanceSelects(){document.querySelectorAll("select").forEach(enhanceSelect);}
+document.addEventListener("click",e=>{if(csOpenWrap&&!e.target.closest(".csPanel")&&!e.target.closest(".csWrap"))csClose();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")csClose();});
+window.addEventListener("resize",csClose);
+document.addEventListener("scroll",e=>{if(csOpenWrap&&!(e.target&&e.target.classList&&e.target.classList.contains("csPanel")))csClose();},true);
+new MutationObserver(()=>enhanceSelects()).observe(document.body,{childList:true,subtree:true});
 /* ===== رندر کلی و PWA ===== */
 function renderAll(){
   renderDashboard();renderShops();
