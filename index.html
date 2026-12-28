@@ -384,8 +384,25 @@ insert into public.market_state(id,data) values(1,'{}'::jsonb) on conflict(id) d
 /* ===== منطق خالص ===== */
 function emptyState(){return{settings:{marketName:"مارکت",logo:"",electricityRate:3,theme:"blue",currency:"افغانی",customColors:{}},shops:[],rentBills:[],electricityBills:[],incomes:[],expenses:[],debts:[],incomeCats:[],expenseCats:[],closedMonths:[],activity:[]};}
 function pkey(y,m){return y+"-"+String(m).padStart(2,"0");}
-function paidOf(b){return (b.payments||[]).reduce((s,p)=>s+(+p.amount||0),0);}
-function remainingOf(b){return Math.max(0,(+b.amount||0)-paidOf(b));}
+/* عدد امن: رشته‌های دارای ویرگول یا رقم فارسی/عربی هم درست خوانده می‌شوند */
+function num(v){if(typeof v==="number")return v;const fa="۰۱۲۳۴۵۶۷۸۹",ar="٠١٢٣٤٥٦٧٨٩";
+  return parseFloat(String(v??"").replace(/[۰-۹]/g,d=>fa.indexOf(d)).replace(/[٠-٩]/g,d=>ar.indexOf(d)).replace(/[^0-9.\-]/g,""))||0;}
+/* تاریخ امن: 1405/10/8 یا رقم فارسی هم به 1405-10-08 تبدیل می‌شود تا فیلتر ماه از دست نرود */
+function normDate(d){if(!d)return"";const fa="۰۱۲۳۴۵۶۷۸۹",ar="٠١٢٣٤٥٦٧٨٩";
+  const t=String(d).replace(/[۰-۹]/g,x=>fa.indexOf(x)).replace(/[٠-٩]/g,x=>ar.indexOf(x)).trim();
+  const m=t.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);if(!m)return t;
+  return m[1]+"-"+String(+m[2]).padStart(2,"0")+"-"+String(+m[3]).padStart(2,"0");}
+function normPeriod(per){const m=String(per||"").match(/(\d{4})[-\/](\d{1,2})/);return m?m[1]+"-"+String(+m[2]).padStart(2,"0"):String(per||"");}
+const inPeriod=(d,per)=>{const n=normDate(d);return !!n&&n.slice(0,7)===per;};
+function paidOf(b){return (b.payments||[]).reduce((s,p)=>s+num(p.amount),0);}
+function remainingOf(b){return Math.max(0,num(b.amount)-paidOf(b));}
+/* پرداخت‌های یک سند تا پایان ماه per (پرداخت بدون تاریخ، پرداخت‌شده حساب می‌شود) */
+function paidUpTo(b,per){return (b.payments||[]).reduce((s,x)=>{const n=normDate(x.date);return s+((!n||n.slice(0,7)<=per)?num(x.amount):0);},0);}
+function paidBefore(b,per){return (b.payments||[]).reduce((s,x)=>{const n=normDate(x.date);return s+((!n||n.slice(0,7)<per)?num(x.amount):0);},0);}
+function paidIn(b,per){return (b.payments||[]).reduce((s,x)=>s+(inPeriod(x.date,per)?num(x.amount):0),0);}
+const remainingAt=(b,per)=>Math.max(0,num(b.amount)-paidUpTo(b,per));
+const prevRemainingOf=(bills,shopId,per)=>bills.filter(b=>b.shopId===shopId&&normPeriod(b.period)<per)
+  .reduce((s,b)=>s+remainingAt(b,per),0);
 function pctOf(paid,total){if(!total)return 0;return Math.min(100,Math.floor(paid/total*100));}
 function rateForPeriod(shop,period){
   let amt=+shop.rentAmount||0,best="";
@@ -586,23 +603,36 @@ function payModal(bill,label,after){
 function confirmDel(msg,fn){if(!guard())return;confirmModal(msg,()=>{fn();save();renderAll();});}
 /* ===== آمار دوره ===== */
 function periodStats(p){
-  const rb=S.rentBills.filter(b=>b.period===p),eb=S.electricityBills.filter(b=>b.period===p);
   const sum=(arr,f)=>arr.reduce((s,x)=>s+f(x),0);
-  const cashIn=(bills)=>sum(bills,b=>sum((b.payments||[]).filter(x=>x.date&&x.date.startsWith(p)),x=>+x.amount||0));
-  const rentExp=sum(rb,b=>+b.amount||0),rentPaid=sum(rb,paidOf);
-  const elecExp=sum(eb,b=>+b.amount||0),elecPaid=sum(eb,paidOf);
+  /* کرایه/برق مورد انتظار ماه = سندهای همین ماه + باقی‌مانده پرداخت‌نشده ماه‌های قبل.
+     باقی‌مانده = همان مورد انتظار منهای پرداخت‌های همین ماه روی همان سندها؛
+     پرداخت ماه‌های قبل دوباره شمرده نمی‌شود چون از باقی‌مانده قبلی کم شده است. */
+  const billStats=(bills)=>{
+    const cur=bills.filter(b=>normPeriod(b.period)===p);
+    const prev=bills.filter(b=>normPeriod(b.period)<p);
+    const issued=sum(cur,b=>num(b.amount));
+    const prevRem=sum(prev,b=>Math.max(0,num(b.amount)-paidBefore(b,p)));
+    const rem=sum(cur.concat(prev),b=>remainingAt(b,p));
+    const cash=sum(bills,b=>paidIn(b,p)); /* نقد دریافتی ماه (درآمد)، شامل پیش‌پرداخت سند آینده */
+    const paid=sum(cur.concat(prev),b=>paidIn(b,p)); /* پرداخت همین ماه بابت مورد انتظار */
+    return{issued,prevRem,exp:issued+prevRem,rem,cash,paid};
+  };
+  const R=billStats(S.rentBills),E=billStats(S.electricityBills);
   /* درآمد نقدی ماه: پرداخت کرایه/برق با تاریخ ثبت پرداخت شمرده می‌شود و
      همان پرداخت خودکار در درآمد می‌آید؛ درآمد دستیِ کرایه/برق دوباره شمرده نمی‌شود. */
-  const rentCash=cashIn(S.rentBills),elecCash=cashIn(S.electricityBills);
-  const otherInc=sum(S.incomes.filter(i=>i.date&&i.date.startsWith(p)&&i.category!=="کرایه دوکان"&&i.category!=="برق دوکان"),i=>+i.amount||0);
-  const exp=sum(S.expenses.filter(i=>i.date&&i.date.startsWith(p)),i=>+i.amount||0);
-  let debtPaid=0;S.debts.filter(d=>debtCur(d)==="AFN").forEach(d=>(d.payments||[]).forEach(x=>{if(x.date&&x.date.startsWith(p))debtPaid+=+x.amount||0;}));
-  const debtRegistered=sum(S.debts.filter(d=>debtCur(d)==="AFN"&&d.date&&d.date.startsWith(p)),d=>+d.amount||0);
-  const debtRemain=sum(S.debts.filter(d=>debtCur(d)==="AFN"),remainingOf);
-  const debtRemainUsd=sum(S.debts.filter(d=>debtCur(d)==="USD"),remainingOf);
-  const claims=sum(S.rentBills,remainingOf)+sum(S.electricityBills,remainingOf);
-  const totalInc=rentCash+elecCash+otherInc;
-  return{rentExp,rentPaid,rentCash,rentRem:rentExp-rentPaid,elecExp,elecPaid,elecCash,elecRem:elecExp-elecPaid,otherInc,exp,debtPaid,debtRegistered,debtRemain,debtRemainUsd,claims,totalInc,net:totalInc-exp-debtPaid};
+  const otherInc=sum(S.incomes.filter(i=>inPeriod(i.date,p)&&i.category!=="کرایه دوکان"&&i.category!=="برق دوکان"),i=>num(i.amount));
+  const exp=sum(S.expenses.filter(i=>inPeriod(i.date,p)),i=>num(i.amount));
+  const debtPaidIn=(cur)=>sum(S.debts.filter(d=>debtCur(d)===cur),d=>paidIn(d,p));
+  const debtPaid=debtPaidIn("AFN"),debtPaidUsd=debtPaidIn("USD");
+  const debtRegistered=sum(S.debts.filter(d=>debtCur(d)==="AFN"&&inPeriod(d.date,p)),d=>num(d.amount));
+  /* باقی‌مانده قرض تا پایان همین ماه (قرض ثبت‌شده در ماه‌های بعد شمرده نمی‌شود) */
+  const debtRemainOf=(cur)=>sum(S.debts.filter(d=>debtCur(d)===cur&&(!normDate(d.date)||normDate(d.date).slice(0,7)<=p)),d=>remainingAt(d,p));
+  const debtRemain=debtRemainOf("AFN"),debtRemainUsd=debtRemainOf("USD");
+  const totalInc=R.cash+E.cash+otherInc;
+  return{rentIssued:R.issued,rentPrevRem:R.prevRem,rentExp:R.exp,rentPaid:R.paid,rentCash:R.cash,rentRem:R.rem,
+    elecIssued:E.issued,elecPrevRem:E.prevRem,elecExp:E.exp,elecPaid:E.paid,elecCash:E.cash,elecRem:E.rem,
+    otherInc,exp,debtPaid,debtPaidUsd,debtRegistered,debtRemain,debtRemainUsd,
+    claims:R.rem+E.rem,totalInc,net:totalInc-exp-debtPaid};
 }
 function catBars(items,catKey,color){
   const cats={};items.forEach(e=>{cats[e[catKey]]=(cats[e[catKey]]||0)+(+e.amount||0);});
@@ -624,7 +654,7 @@ function buildShell(){
   lt.onclick=loginFlow;
   $("nav").innerHTML=visibleSections().map(([id,t,ic])=>'<button data-sec="'+id+'" class="'+(id===curSec?"active":"")+'"><span class="ic">'+icon(ic,20)+'</span><span class="lbl">'+t+"</span></button>").join("");
   document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{showSec(b.dataset.sec);closeDrawer();});
-  const bn=[["dashboard","داشبورد","dashboard"],["shops","دوکان‌ها","store"],["incomes","درآمد","up"],["expenses","مصارف","down"],["more","بیشتر","menu"]];
+  const bn=[["dashboard","داشبورد","dashboard"],["shops","دوکان‌ها","store"],["incomes","درآمد","up"],["expenses","مصارف","down"],["debts","قرض‌ها","coins"],["more","بیشتر","menu"]];
   $("bottomNav").innerHTML=bn.map(([id,t,ic])=>'<button data-sec="'+id+'" class="'+(id===curSec?"active":"")+'"><span class="ic">'+icon(ic,22)+"</span>"+t+"</button>").join("");
   document.querySelectorAll("#bottomNav button").forEach(b=>b.onclick=()=>{if(b.dataset.sec==="more")openDrawer();else showSec(b.dataset.sec);});
   $("sections").innerHTML=SECTIONS.map(([id])=>'<section id="sec-'+id+'" class="'+(id===curSec?"active":"")+'"></section>').join("");
@@ -704,6 +734,12 @@ function normalizeState(data){
   // مهاجرت دسته‌های مصارف: پیش‌فرض‌های حذف‌شده از فهرست کنار می‌روند،
   // دسته‌های سفارشی مدیر می‌مانند و مصارف ثبت‌شده دست نمی‌خورند.
   st.expenseCats=[...new Set(st.expenseCats.filter(c=>c&&!DEF_EXP_CATS.includes(c)&&!OLD_REMOVED_EXP_CATS.includes(c)))];
+  /* تاریخ‌ها و دوره‌ها یکدست می‌شوند تا هیچ رکوردی از فیلتر ماه داشبورد جا نماند */
+  ["incomes","expenses","debts"].forEach(k=>st[k].forEach(x=>{if(x.date)x.date=normDate(x.date);}));
+  ["rentBills","electricityBills","debts"].forEach(k=>st[k].forEach(b=>{
+    if(b.period)b.period=normPeriod(b.period);
+    (b.payments||[]).forEach(x=>{if(x.date)x.date=normDate(x.date);});}));
+  st.closedMonths=st.closedMonths.map(normPeriod);
   return st;
 }
 async function init(){
@@ -820,11 +856,11 @@ function renderDashboard(){
     statCard("جملهٔ مصارف ماه",st.exp,"red","مصارف ثبت‌شده این ماه")+
     statCard("قرض‌های داده‌شده در این ماه",st.debtPaid,st.debtPaid>0?"amber":"","باقی‌مانده همهٔ قرض‌ها: "+money(st.debtRemain));
   const cards=
-    statCard("کرایه مورد انتظار",st.rentExp)+
-    statCard("کرایه داده‌شده",st.rentCash,"green",pctOf(st.rentPaid,st.rentExp)+"٪ سندهای ماه داده شده")+
+    statCard("کرایه مورد انتظار",st.rentExp,"",st.rentPrevRem>0?"شامل باقی‌مانده ماه‌های قبل: "+money(st.rentPrevRem):"سندهای این ماه")+
+    statCard("کرایه داده‌شده",st.rentCash,"green",pctOf(st.rentPaid,st.rentExp)+"٪ از کرایه مورد انتظار داده شده")+
     statCard("باقی‌مانده کرایه",st.rentRem,st.rentRem>0?"amber":"")+
-    statCard("برق مورد انتظار",st.elecExp)+
-    statCard("برق داده‌شده",st.elecCash,"green",pctOf(st.elecPaid,st.elecExp)+"٪ بل‌های ماه داده شده")+
+    statCard("برق مورد انتظار",st.elecExp,"",st.elecPrevRem>0?"شامل باقی‌مانده ماه‌های قبل: "+money(st.elecPrevRem):"بل‌های این ماه")+
+    statCard("برق داده‌شده",st.elecCash,"green",pctOf(st.elecPaid,st.elecExp)+"٪ از برق مورد انتظار داده شده")+
     statCard("باقی‌مانده برق",st.elecRem,st.elecRem>0?"amber":"")+
     statCard("درآمد دیگر ماه",st.otherInc)+
     statCard("قرض‌های باقی‌مانده",st.debtRemain,st.debtRemain>0?"amber":"")+
@@ -843,7 +879,7 @@ function renderDashboard(){
   const p1=nPaid/tot*360,p2=(nPaid+nPart)/tot*360;
   const donut='<div class="donutWrap"><div class="donut" style="background:conic-gradient(var(--green) 0 '+p1+"deg,var(--amber) "+p1+"deg "+p2+"deg,var(--red) "+p2+'deg 360deg)"><div class="ctr"><b>'+rb.length+"</b>سند کرایه</div></div>"+
     '<div class="meta"><span class="dot" style="background:var(--green)"></span> پرداخت کامل: '+nPaid+'<br><span class="dot" style="background:var(--amber)"></span> پرداخت جزئی: '+nPart+'<br><span class="dot" style="background:var(--red)"></span> پرداخت نشده: '+nUn+"</div></div>";
-  const expItems=S.expenses.filter(e=>e.date&&e.date.startsWith(pk()));
+  const expItems=S.expenses.filter(e=>inPeriod(e.date,pk()));
   const debts=S.debts.map(d=>({d,rem:remainingOf(d)})).filter(x=>x.rem>0).sort((a,b)=>b.rem-a.rem).slice(0,6);
   const debtHtml=debts.length?debts.map(({d,rem})=>'<div class="hbar"><span class="nm">'+esc(d.title)+'</span><div class="bar"><i style="width:'+pctOf(paidOf(d),+d.amount||0)+'%;background:var(--amber)"></i></div><b>'+money(rem)+"</b></div>").join(""):'<div class="meta">قرض باقی‌مانده‌ای نیست.</div>';
   $("sec-dashboard").innerHTML='<div class="secHead"><div><h3>داشبورد مالی '+periodLabel(pk())+'</h3><div class="meta">'+S.shops.length+' دوکان ثبت‌شده</div></div></div><div class="cards big3">'+bigCards+"</div><div class=\"cards\">"+cards+"</div>"+
@@ -894,6 +930,8 @@ function renderShops(){
       '<div class="kv"><span>کرایه این ماه</span><b>'+fmt(amt)+" / پرداخت "+fmt(paid)+" / باقی "+fmt(rem)+" "+cur()+'</b></div>'+
       progHtml(paid,amt)+
       '<div class="kv"><span>برق این ماه</span><b>'+(eb?fmt(eAmt)+" / پرداخت "+fmt(ePaid)+" / باقی "+fmt(eRem)+" "+cur():"بل ندارد")+'</b></div>'+
+      ((prevRemainingOf(S.rentBills,sh.id,pk())+prevRemainingOf(S.electricityBills,sh.id,pk()))>0
+        ?'<div class="kv"><span>باقی‌مانده ماه‌های قبل</span><b style="color:var(--amber)">کرایه '+fmt(prevRemainingOf(S.rentBills,sh.id,pk()))+" / برق "+fmt(prevRemainingOf(S.electricityBills,sh.id,pk()))+" "+cur()+"</b></div>":"")+
       (eb?progHtml(ePaid,eAmt):"")+
       '<div class="cardBtns">'+
       (sh.hasRent?'<button class="btn small admin-only" onclick="registerRent(\''+sh.id+'\')">ثبت کرایه</button>':"")+
@@ -1180,12 +1218,12 @@ function delElecBill(id){
 function unifiedIncomes(p){
   const rows=[];
   S.rentBills.forEach(b=>(b.payments||[]).forEach(pay=>{
-    if(pay.date&&pay.date.startsWith(p))rows.push({id:"r"+pay.id,date:pay.date,category:"کرایه دوکان",amount:+pay.amount||0,note:shopTitle(shopById(b.shopId))+" — "+periodLabel(b.period),method:pay.method,auto:true});
+    if(inPeriod(pay.date,p))rows.push({id:"r"+pay.id,date:pay.date,category:"کرایه دوکان",amount:num(pay.amount),note:shopTitle(shopById(b.shopId))+" — "+periodLabel(b.period),method:pay.method,auto:true});
   }));
   S.electricityBills.forEach(b=>(b.payments||[]).forEach(pay=>{
-    if(pay.date&&pay.date.startsWith(p))rows.push({id:"e"+pay.id,date:pay.date,category:"برق دوکان",amount:+pay.amount||0,note:shopTitle(shopById(b.shopId))+" — "+periodLabel(b.period),method:pay.method,auto:true});
+    if(inPeriod(pay.date,p))rows.push({id:"e"+pay.id,date:pay.date,category:"برق دوکان",amount:num(pay.amount),note:shopTitle(shopById(b.shopId))+" — "+periodLabel(b.period),method:pay.method,auto:true});
   }));
-  S.incomes.filter(i=>i.date&&i.date.startsWith(p)&&i.category!=="کرایه دوکان"&&i.category!=="برق دوکان").forEach(i=>rows.push(Object.assign({},i,{auto:false})));
+  S.incomes.filter(i=>inPeriod(i.date,p)&&i.category!=="کرایه دوکان"&&i.category!=="برق دوکان").forEach(i=>rows.push(Object.assign({},i,{auto:false})));
   return rows.sort((a,b)=>b.date.localeCompare(a.date));
 }
 function renderIncomes(){
@@ -1266,8 +1304,8 @@ function delCat(kind,cat){
 /* ===== مصارف ===== */
 function renderExpenses(){
   const p=pk();
-  const monthItems=S.expenses.filter(e=>e.date&&e.date.startsWith(p));
-  const yearItems=S.expenses.filter(e=>e.date&&e.date.startsWith(String(period.y)+"-"));
+  const monthItems=S.expenses.filter(e=>inPeriod(e.date,p));
+  const yearItems=S.expenses.filter(e=>normDate(e.date).startsWith(String(period.y)+"-"));
   let list=monthItems.slice().sort((a,b)=>b.date.localeCompare(a.date));
   if(F.expQ)list=list.filter(e=>((e.category||"")+" "+(e.note||"")).includes(F.expQ));
   if(F.expCat)list=list.filter(e=>e.category===F.expCat);
@@ -1277,8 +1315,8 @@ function renderExpenses(){
     :emptyHtml("مصرفی با این فیلتر در این ماه نیست.");
   $("sec-expenses").innerHTML=
     '<div class="cards">'+
-    statCard("مجموع مصارف",monthItems.reduce((s,e)=>s+(+e.amount||0),0),"red")+
-    statCard("مجموع مصارف سال "+period.y,yearItems.reduce((s,e)=>s+(+e.amount||0),0),"red")+
+    statCard("مجموع مصارف",monthItems.reduce((s,e)=>s+num(e.amount),0),"red")+
+    statCard("مجموع مصارف سال "+period.y,yearItems.reduce((s,e)=>s+num(e.amount),0),"red")+
     '<div class="stat"><span>تعداد مصارف ماه</span><b>'+monthItems.length+"</b></div></div>"+
     '<div class="toolbar"><input placeholder="جستجو…" value="'+esc(F.expQ)+'" oninput="F.expQ=this.value;renderExpenses()">'+
     '<select onchange="F.expCat=this.value;renderExpenses()"><option value="">همه دسته‌ها</option>'+
@@ -1336,7 +1374,7 @@ function renderDebts(){
   const monthPaid=periodStats(p).debtPaid;
   const cards=S.debts.slice().sort((a,b)=>remainingOf(b)-remainingOf(a)).map(d=>{
     const dPaid=paidOf(d),dRem=remainingOf(d);
-    const thisMonth=(d.payments||[]).filter(x=>x.date&&x.date.startsWith(p)).reduce((s,x)=>s+(+x.amount||0),0);
+    const thisMonth=(d.payments||[]).filter(x=>inPeriod(x.date,p)).reduce((s,x)=>s+num(x.amount),0);
     const share=monthPaid?Math.floor(thisMonth/monthPaid*100):0;
     return '<div class="shopCard debtCard"><div class="shopTop"><div class="shopImg">'+icon("coins",22)+"</div>"+
       '<div style="flex:1;min-width:0"><h5>'+esc(d.title)+"</h5>"+debtStatus(d)+
@@ -1401,8 +1439,10 @@ function delDebt(id){
 function monthlySummaryRows(p){
   const st=periodStats(p);
   return [
-   ["کرایه مورد انتظار",st.rentExp],["کرایه داده‌شده (درآمد)",st.rentCash],["باقی‌مانده کرایه",st.rentRem],
-   ["برق مورد انتظار",st.elecExp],["برق داده‌شده (درآمد)",st.elecCash],["باقی‌مانده برق",st.elecRem],
+   ["کرایه سندهای این ماه",st.rentIssued],["باقی‌مانده کرایه ماه‌های قبل",st.rentPrevRem],
+   ["کرایه مورد انتظار (جمع)",st.rentExp],["کرایه داده‌شده (درآمد)",st.rentCash],["باقی‌مانده کرایه",st.rentRem],
+   ["برق بل‌های این ماه",st.elecIssued],["باقی‌مانده برق ماه‌های قبل",st.elecPrevRem],
+   ["برق مورد انتظار (جمع)",st.elecExp],["برق داده‌شده (درآمد)",st.elecCash],["باقی‌مانده برق",st.elecRem],
    ["درآمد دیگر",st.otherInc],["مجموع درآمد",st.totalInc],
    ["مصارف این ماه",st.exp],
    ["قرض‌های داده‌شده در این ماه",st.debtPaid],["قرض‌های باقی‌مانده",st.debtRemain],["قرض‌های دلاری باقی‌مانده (دالر)",st.debtRemainUsd],
@@ -1418,14 +1458,16 @@ function monthlyReportHtml(p){
     const eb=S.electricityBills.find(b=>b.shopId===sh.id&&b.period===p);
     return "<tr><td>"+esc(sh.floor)+"</td><td>"+esc(sh.number)+"</td><td>"+esc(sh.name||"—")+"</td><td>"+esc(sh.tenant||"—")+"</td>"+
     "<td>"+(rb?fmt(rb.amount):"—")+"</td><td>"+(rb?fmt(paidOf(rb)):"—")+"</td><td>"+(rb?fmt(remainingOf(rb)):"—")+"</td>"+
-    "<td>"+(eb?fmt(eb.amount):"—")+"</td><td>"+(eb?fmt(paidOf(eb)):"—")+"</td><td>"+(eb?fmt(remainingOf(eb)):"—")+"</td></tr>";
+    "<td>"+fmt(prevRemainingOf(S.rentBills,sh.id,p))+"</td>"+
+    "<td>"+(eb?fmt(eb.amount):"—")+"</td><td>"+(eb?fmt(paidOf(eb)):"—")+"</td><td>"+(eb?fmt(remainingOf(eb)):"—")+"</td>"+
+    "<td>"+fmt(prevRemainingOf(S.electricityBills,sh.id,p))+"</td></tr>";
   }).join("");
   return "<h2 style='margin:0 0 4px'>گزارش ماهانه "+esc(S.settings.marketName||"مارکت")+" — "+periodLabel(p)+"</h2>"+
   "<div style='color:#666;margin-bottom:12px'>واحد پول: "+esc(cur())+"</div>"+
   "<table style='width:100%;border-collapse:collapse;margin-bottom:18px'>"+
   rows.map(([t,v])=>"<tr><td style='border:1px solid #ccc;padding:7px'>"+esc(t)+"</td><td style='border:1px solid #ccc;padding:7px'><b>"+(typeof v==="number"?fmt(v):esc(v))+"</b></td></tr>").join("")+"</table>"+
   "<h3>جزئیات دوکان‌ها</h3><table style='width:100%;border-collapse:collapse;font-size:13px'>"+
-  "<tr>"+["منزل","دوکان","نام","مستأجر","کرایه","پرداخت کرایه","باقی کرایه","برق","پرداخت برق","باقی برق"].map(h=>"<th style='border:1px solid #ccc;padding:6px;background:#eee'>"+h+"</th>").join("")+"</tr>"+
+  "<tr>"+["منزل","دوکان","نام","مستأجر","کرایه","پرداخت کرایه","باقی کرایه","باقی کرایه قبلی","برق","پرداخت برق","باقی برق","باقی برق قبلی"].map(h=>"<th style='border:1px solid #ccc;padding:6px;background:#eee'>"+h+"</th>").join("")+"</tr>"+
   shopRows+"</table>";
 }
 function renderMonthly(){
@@ -1436,7 +1478,9 @@ function renderMonthly(){
     return '<div class="shopCard"><h5>دوکان '+esc(sh.number)+" — منزل "+esc(sh.floor)+"</h5>"+
     '<div class="meta">'+esc(sh.name||"")+(sh.tenant?" • "+esc(sh.tenant):"")+"</div>"+
     '<div class="kv"><span>کرایه</span><b>'+(rb?money(rb.amount)+" / پرداخت "+money(paidOf(rb))+" / باقی "+money(remainingOf(rb)):"سند ندارد")+"</b></div>"+
-    '<div class="kv"><span>برق</span><b>'+(eb?money(eb.amount)+" / پرداخت "+money(paidOf(eb))+" / باقی "+money(remainingOf(eb)):"بل ندارد")+"</b></div></div>";
+    '<div class="kv"><span>برق</span><b>'+(eb?money(eb.amount)+" / پرداخت "+money(paidOf(eb))+" / باقی "+money(remainingOf(eb)):"بل ندارد")+"</b></div>"+
+    ((prevRemainingOf(S.rentBills,sh.id,p)+prevRemainingOf(S.electricityBills,sh.id,p))>0
+      ?'<div class="kv"><span>باقی‌مانده ماه‌های قبل</span><b>کرایه '+money(prevRemainingOf(S.rentBills,sh.id,p))+" / برق "+money(prevRemainingOf(S.electricityBills,sh.id,p))+"</b></div>":"")+"</div>";
   }).join("");
   $("sec-monthly").innerHTML=
     '<div class="toolbar"><span class="chip">'+(isClosed(p)?"🔒 ماه بسته است":"ماه باز است")+'</span><span class="sp"></span>'+
@@ -1495,13 +1539,13 @@ function downloadMonthlyCsv(){
   const p=pk();
   const rows=[["گزارش ماهانه",S.settings.marketName||"مارکت",periodLabel(p)],["عنوان","مبلغ ("+cur()+")"]];
   monthlySummaryRows(p).forEach(([t,v])=>rows.push([t,v]));
-  rows.push([],["منزل","دوکان","نام","مستأجر","کرایه","پرداخت کرایه","باقی کرایه","برق","پرداخت برق","باقی برق"]);
+  rows.push([],["منزل","دوکان","نام","مستأجر","کرایه","پرداخت کرایه","باقی کرایه","باقی کرایه قبلی","برق","پرداخت برق","باقی برق","باقی برق قبلی"]);
   S.shops.forEach(sh=>{
     const rb=S.rentBills.find(b=>b.shopId===sh.id&&b.period===p);
     const eb=S.electricityBills.find(b=>b.shopId===sh.id&&b.period===p);
     rows.push([sh.floor,sh.number,sh.name||"",sh.tenant||"",
-      rb?rb.amount:"",rb?paidOf(rb):"",rb?remainingOf(rb):"",
-      eb?eb.amount:"",eb?paidOf(eb):"",eb?remainingOf(eb):""]);
+      rb?rb.amount:"",rb?paidOf(rb):"",rb?remainingOf(rb):"",prevRemainingOf(S.rentBills,sh.id,p),
+      eb?eb.amount:"",eb?paidOf(eb):"",eb?remainingOf(eb):"",prevRemainingOf(S.electricityBills,sh.id,p)]);
   });
   downloadCsvFile("monthly-"+p+".csv",rows);
   toast("CSV دانلود شد.");
@@ -1519,22 +1563,25 @@ function printReport(kind){
 /* ===== گزارش سالانه ===== */
 function annualRows(){
   const y=annualYear,rows=[];
+  const scoped=!!(F.anFloor||F.anShop); /* با فیلتر منزل/دوکان، ارقام سراسری مارکت وارد خالص نمی‌شوند */
   for(let m=1;m<=12;m++){
     const p=pkey(y,m);
-    let rb=S.rentBills.filter(b=>b.period===p),eb=S.electricityBills.filter(b=>b.period===p);
+    let rb=S.rentBills.filter(b=>normPeriod(b.period)===p),eb=S.electricityBills.filter(b=>normPeriod(b.period)===p);
     if(F.anFloor){rb=rb.filter(b=>String((shopById(b.shopId)||{}).floor)===F.anFloor);eb=eb.filter(b=>String((shopById(b.shopId)||{}).floor)===F.anFloor);}
     if(F.anShop){rb=rb.filter(b=>b.shopId===F.anShop);eb=eb.filter(b=>b.shopId===F.anShop);}
-    let inc=S.incomes.filter(i=>i.date&&i.date.startsWith(p)&&i.category!=="کرایه دوکان"&&i.category!=="برق دوکان");
+    let inc=scoped?[]:S.incomes.filter(i=>inPeriod(i.date,p)&&i.category!=="کرایه دوکان"&&i.category!=="برق دوکان");
     if(F.anIncCat)inc=inc.filter(i=>i.category===F.anIncCat);
-    let exp=S.expenses.filter(i=>i.date&&i.date.startsWith(p));
+    let exp=scoped?[]:S.expenses.filter(i=>inPeriod(i.date,p));
     if(F.anExpCat)exp=exp.filter(i=>i.category===F.anExpCat);
-    let debtPaid=0;S.debts.filter(d=>debtCur(d)==="AFN").forEach(d=>(d.payments||[]).forEach(x=>{if(x.date&&x.date.startsWith(p))debtPaid+=+x.amount||0;}));
+    const debtPaid=scoped?0:S.debts.filter(d=>debtCur(d)==="AFN").reduce((s,d)=>s+paidIn(d,p),0);
     const cashIn=(bills)=>bills.filter(b=>(!F.anFloor||String((shopById(b.shopId)||{}).floor)===F.anFloor)&&(!F.anShop||b.shopId===F.anShop))
-      .reduce((s,b)=>s+(b.payments||[]).filter(x=>x.date&&x.date.startsWith(p)).reduce((t,x)=>t+(+x.amount||0),0),0);
+      .reduce((s,b)=>s+paidIn(b,p),0);
     const rentPaid=cashIn(S.rentBills),elecPaid=cashIn(S.electricityBills);
-    const other=inc.reduce((s,i)=>s+(+i.amount||0),0),expSum=exp.reduce((s,i)=>s+(+i.amount||0),0);
+    const other=inc.reduce((s,i)=>s+num(i.amount),0),expSum=exp.reduce((s,i)=>s+num(i.amount),0);
     const total=rentPaid+elecPaid+other;
-    rows.push({m,rentExp:rb.reduce((s,b)=>s+(+b.amount||0),0),rentPaid,elecExp:eb.reduce((s,b)=>s+(+b.amount||0),0),elecPaid,other,total,exp:expSum,debtPaid,net:total-expSum-debtPaid});
+    /* کرایه/برق سالانه = سند صادرشده همان ماه (باقی‌مانده قبلی در داشبورد ماه می‌آید
+       و در جدول سال دوباره شمرده نمی‌شود تا مجموع سال درست بماند) */
+    rows.push({m,rentExp:rb.reduce((s,b)=>s+num(b.amount),0),rentPaid,elecExp:eb.reduce((s,b)=>s+num(b.amount),0),elecPaid,other,total,exp:expSum,debtPaid,net:total-expSum-debtPaid});
   }
   return rows;
 }
@@ -1543,7 +1590,7 @@ function annualReportHtml(){
   const tot=k=>rows.reduce((s,r)=>s+r[k],0);
   return "<h2 style='margin:0 0 4px'>گزارش سالانه "+esc(S.settings.marketName||"مارکت")+" — سال "+annualYear+"</h2>"+
   "<div style='color:#666;margin-bottom:12px'>واحد پول: "+esc(cur())+"</div>"+
-  "<table><tr>"+["ماه","کرایه مورد انتظار","کرایه داده‌شده","برق مورد انتظار","برق داده‌شده","درآمد دیگر","مجموع درآمد","مصارف","پرداخت قرض","خالص"].map(h=>"<th>"+h+"</th>").join("")+"</tr>"+
+  "<table><tr>"+["ماه","کرایه صادرشده","کرایه داده‌شده","برق صادرشده","برق داده‌شده","درآمد دیگر","مجموع درآمد","مصارف","پرداخت قرض","خالص"].map(h=>"<th>"+h+"</th>").join("")+"</tr>"+
   rows.map(r=>"<tr><td>"+MONTHS[r.m-1]+"</td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td>"+fmt(r[k])+"</td>").join("")+"</tr>").join("")+
   "<tr><td><b>مجموع سال</b></td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td><b>"+fmt(tot(k))+"</b></td>").join("")+"</tr></table>";
 }
@@ -1556,7 +1603,7 @@ function renderAnnual(){
     '<div class="b" title="مصارف '+esc(money(r.exp))+'" style="height:'+Math.round(r.exp/mx*140)+'px;background:var(--red)"></div></div>'+MONTHS[r.m-1]+"</div>").join("");
   const floors=[...new Set(S.shops.map(s=>s.floor))].sort((a,b)=>a-b);
   const years=[];for(let y=todayJ[0]-7;y<=todayJ[0]+7;y++)years.push(y);
-  const table='<div class="tblwrap"><table><tr><th>ماه</th><th>کرایه مورد انتظار</th><th>کرایه داده‌شده</th><th>برق مورد انتظار</th><th>برق داده‌شده</th><th>درآمد دیگر</th><th>مجموع درآمد</th><th>مصارف</th><th>پرداخت قرض</th><th>خالص</th></tr>'+
+  const table='<div class="tblwrap"><table><tr><th>ماه</th><th>کرایه صادرشده</th><th>کرایه داده‌شده</th><th>برق صادرشده</th><th>برق داده‌شده</th><th>درآمد دیگر</th><th>مجموع درآمد</th><th>مصارف</th><th>پرداخت قرض</th><th>خالص</th></tr>'+
     rows.map(r=>"<tr><td>"+MONTHS[r.m-1]+"</td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td>"+fmt(r[k])+"</td>").join("")+"</tr>").join("")+
     "<tr><td><b>مجموع سال</b></td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td><b>"+fmt(tot(k))+"</b></td>").join("")+"</tr></table></div>";
   const mobileCards='<div class="gridCards" style="margin-top:14px">'+rows.map(r=>
@@ -1585,7 +1632,7 @@ function renderAnnual(){
 }
 function downloadAnnualCsv(){
   const rows=[["گزارش سالانه",S.settings.marketName||"مارکت","سال "+annualYear],
-  ["ماه","کرایه مورد انتظار","کرایه داده‌شده","برق مورد انتظار","برق داده‌شده","درآمد دیگر","مجموع درآمد","مصارف","پرداخت قرض","خالص"]];
+  ["ماه","کرایه صادرشده","کرایه داده‌شده","برق صادرشده","برق داده‌شده","درآمد دیگر","مجموع درآمد","مصارف","پرداخت قرض","خالص"]];
   annualRows().forEach(r=>rows.push([MONTHS[r.m-1],r.rentExp,r.rentPaid,r.elecExp,r.elecPaid,r.other,r.total,r.exp,r.debtPaid,r.net]));
   downloadCsvFile("annual-"+annualYear+".csv",rows);
   toast("CSV دانلود شد.");
