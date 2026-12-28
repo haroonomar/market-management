@@ -23,7 +23,7 @@ body[data-theme="light"]{--bg:#F4F1EA;--sidebar:#FFFFFF;--surface:#FFFFFF;--surf
 body[data-theme="blue"]{--bg:#081426;--sidebar:#0C1E3A;--surface:#10294D;--surface2:#17355F;--text:#EDF3FC;--dim:#9DB4D4;--border:#24497C;--accent:#3E8BFD;--accent2:#7AB3FF}
 *{box-sizing:border-box}
 html{height:auto;overflow-x:hidden;overflow-y:auto;scroll-behavior:auto;-webkit-text-size-adjust:100%}
-body{margin:0;min-height:100%;height:auto;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;font-family:Vazirmatn,Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text)}
+body{margin:0;height:100dvh;overflow:hidden;touch-action:pan-y;font-family:Vazirmatn,Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text)}
 button{font-family:inherit;cursor:pointer}
 a{color:var(--accent2)}
 aside{width:256px;background:var(--sidebar);border-left:1px solid var(--border);position:fixed;top:0;bottom:0;right:0;z-index:50;display:flex;flex-direction:column;transition:width .25s,transform .25s;overflow:hidden}
@@ -35,20 +35,24 @@ aside.collapsed{width:76px}
 .brand small{color:var(--dim);font-size:12px;white-space:nowrap}
 aside.collapsed .brandTxt,aside.collapsed nav .lbl,aside.collapsed .sideFoot .lbl{display:none}
 nav{flex:1;overflow-y:auto;padding:10px}
-nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:none;border:0;color:var(--text);padding:11px 12px;border-radius:10px;font-size:14.5px;margin:2px 0;white-space:nowrap}
-nav button .ic{flex:0 0 22px;text-align:center;font-size:17px}
-nav button:hover{background:var(--surface)}
-nav button.active{background:var(--surface2);color:var(--accent2);box-shadow:inset 3px 0 0 var(--accent)}
+nav button{display:flex;align-items:center;gap:10.4px;width:100%;text-align:right;background:none;border:1px solid transparent;color:var(--dim);padding:9.9px 12.8px;border-radius:10px;font-size:14.5px;font-weight:500;margin:2px 0;white-space:nowrap}
+nav button .ic{flex:0 0 20px;display:flex;align-items:center;justify-content:center}
+.ic svg,.logoBox svg,.shopImg svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.logoBox svg{width:24px;height:24px;color:var(--accent)}
+.shopImg svg{width:28px;height:28px}
+nav button:hover{background:var(--surface2);color:var(--text)}
+nav button.active{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent2);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
 .sideFoot{border-top:1px solid var(--border);padding:12px 14px;font-size:13px}
 .sideFoot .who{color:var(--dim);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sideFoot button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:var(--text);padding:8px 4px;font-size:14px;text-align:right;white-space:nowrap}
 .sideFoot button:hover{color:var(--accent2)}
 #scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:45;pointer-events:none}
 #scrim.show{display:block;pointer-events:auto}
-main{margin-right:256px;transition:margin .25s;min-height:100vh;height:auto;overflow:visible;touch-action:pan-y}
+main{margin-right:256px;transition:margin .25s;height:100dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:var(--accent) transparent}
+main::-webkit-scrollbar{width:10px}main::-webkit-scrollbar-thumb{background:linear-gradient(var(--accent2),var(--accent));border-radius:8px}
 .content{height:auto;overflow:visible;touch-action:pan-y}
 body.sideCollapsed main{margin-right:76px}
-header{position:sticky;top:0;z-index:40;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--border);padding:10px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header{position:sticky;top:0;z-index:40;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);background:color-mix(in srgb,var(--bg) 88%,transparent);border-bottom:1px solid var(--border);padding:10px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 header h2{margin:0;font-size:19px}
 header .sub{color:var(--dim);font-size:13px}
 .hgrp{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -64,7 +68,7 @@ section{display:none}section.active{display:block}
 select,input,textarea{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:14px}
 select:focus,input:focus,textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
 input[type=color]{padding:2px;width:56px;height:40px}
-.btn{background:linear-gradient(135deg,var(--accent2),var(--accent));color:#10151c;border:0;border-radius:10px;padding:9px 16px;font-weight:700;font-size:14px}
+.btn{display:inline-flex;align-items:center;gap:7.2px;justify-content:center;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#04101F;border:0;border-radius:10px;padding:9px 16px;font-weight:700;font-size:14px}
 .btn:hover{filter:brightness(1.07)}
 .btn.ghost{background:var(--surface);color:var(--text);border:1px solid var(--border);font-weight:500}
 .btn.danger{background:var(--red);color:#fff}
@@ -76,6 +80,7 @@ input[type=color]{padding:2px;width:56px;height:40px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:16px}
 .card h4{margin:0 0 12px;font-size:15.5px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px;margin-bottom:16px}
+.cards.big3{grid-template-columns:1fr}@media(min-width:640px){.cards.big3{grid-template-columns:repeat(3,1fr)}}
 .stat{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px}
 .stat span{color:var(--dim);font-size:13px;display:block}
 .stat b{font-size:20px;display:block;margin-top:6px}
@@ -140,7 +145,8 @@ body:not(.is-admin) .admin-only{display:none!important}
 #toast.errT{background:var(--red);color:#fff}
 #bottomNav{display:none;position:fixed;bottom:0;right:0;left:0;z-index:55;background:var(--sidebar);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
 #bottomNav button{flex:1;background:none;border:0;color:var(--dim);font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;border-radius:10px}
-#bottomNav button .ic{font-size:19px}
+#bottomNav button .ic{display:flex}
+#bottomNav button{padding:10px 0}
 #bottomNav button.active{color:var(--accent2)}
 .themeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
 .themeCard{border:2px solid var(--border);border-radius:14px;padding:12px;cursor:pointer;background:var(--surface)}
@@ -150,6 +156,9 @@ body:not(.is-admin) .admin-only{display:none!important}
 .colorPickers{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .colorPickers label{font-size:13px;color:var(--dim);display:flex;flex-direction:column;gap:6px}
 .receiptImg{width:52px;height:52px;object-fit:cover;border-radius:9px;cursor:pointer}
+.mobileBrand{display:none;align-items:center;gap:10px}.mobileBrand .logoBox{width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;overflow:hidden}.mobileBrand .logoBox img{width:100%;height:100%;object-fit:cover}.mobileBrand h2{font-size:16px}
+#closeDrawerBtn{display:none}
+@media(max-width:1023px){.mobileBrand{display:flex}.deskTitle{display:none}#todayChip{display:none}aside{transform:translateX(100%)}aside.open{transform:none}main,body.sideCollapsed main{margin-right:0}#menuBtn{display:inline-flex}#bottomNav{display:flex}#closeDrawerBtn{display:inline-flex}}
 @media(max-width:860px){
   aside{width:288px;transform:translateX(100%)}
   aside.open{transform:none;box-shadow:-10px 0 34px rgba(0,0,0,.5)}
@@ -175,22 +184,23 @@ body:not(.is-admin) .admin-only{display:none!important}
 <body data-theme="blue">
 <aside id="sidebar">
   <div class="brand">
-    <div class="logoBox" id="logoBox">🏪</div>
-    <div class="brandTxt"><h1 id="brandName">مارکت</h1><small>مدیریت و حسابداری</small></div>
+    <div class="logoBox" id="logoBox"></div>
+    <div class="brandTxt"><h1 id="brandName">مارکت</h1><small>مدیریت و حسابداری</small></div><span style="flex:1"></span><button class="btn ghost small" id="closeDrawerBtn" aria-label="بستن"></button>
   </div>
   <nav id="nav"></nav>
   <div class="sideFoot">
-    <div class="who" id="whoLbl">مشاهده عمومی، فقط مشاهده</div>
-    <button id="collapseBtn"><span>⇄</span><span class="lbl">جمع‌کردن منو</span></button>
-    <button id="loginBtn"><span>🔑</span><span class="lbl" id="loginLbl">ورود مدیران</span></button>
+    <div class="who" id="whoLbl"><b>مشاهدهٔ عمومی</b><br><small>فقط مشاهده — بدون امکان تغییر</small></div>
+    <button id="collapseBtn"><span class="ic" data-ic="menu"></span><span class="lbl">جمع‌کردن منو</span></button>
+    <button id="loginBtn" class="btn" style="width:100%"><span class="ic" data-ic="key"></span><span class="lbl" id="loginLbl">ورود مدیران</span></button>
   </div>
 </aside>
 <div id="scrim"></div>
 <main>
   <header>
     <div class="hgrp">
-      <button class="btn ghost small" id="menuBtn" aria-label="منو">☰</button>
-      <div><h2 id="secTitle">داشبورد</h2><div class="sub" id="secMonth"></div></div>
+      <button class="btn ghost small" id="menuBtn" aria-label="منو"></button>
+      <div class="mobileBrand"><div class="logoBox" id="logoBoxM"></div><div><h2 id="brandNameM">مارکت</h2><div class="sub">مدیریت و حسابداری</div></div></div>
+      <div class="deskTitle"><h2 id="secTitle">داشبورد</h2><div class="sub" id="secMonth"></div></div>
     </div>
     <div class="hgrp">
       <span id="saveStatus"></span>
@@ -202,6 +212,7 @@ body:not(.is-admin) .admin-only{display:none!important}
         <button id="nextMonth" title="ماه بعدی">‹</button>
       </div>
       <button class="btn ghost small" id="installBtn" style="display:none">نصب برنامه</button>
+      <button class="btn small" id="loginBtnTop"></button>
     </div>
   </header>
   <div class="content">
@@ -225,11 +236,28 @@ const SHOP_STATUS=["کرایه‌ای","خالی","رزرو","ترمیم","غی�
 const METHODS=["نقد","بانک","حواله","دیگر"];
 const DEF_INC_CATS=["کرایه دوکان","برق دوکان","پارکینگ","درآمد دیگر"];
 const DEF_EXP_CATS=["برق","معاشات","نگهداری","نظافت","امنیت","آب","مالیات","ترمیمات","دیگر"];
+const ICON_PATHS={
+dashboard:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+store:'<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>',
+up:'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+down:'<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/>',
+coins:'<path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/>',
+cal:'<path d="M8 2v4"/><path d="M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/>',
+chart:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M2 12h3M19 12h3M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/>',
+building:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01M8 14h.01M16 14h.01M12 14h.01"/>',
+key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 9.5-9.5"/><path d="M15.5 7.5 19 11"/>',
+menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+x:'<path d="M18 6 6 18M6 6l12 12"/>',
+wallet:'<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
+folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>'};
+const icon=(n,sz)=>'<svg viewBox="0 0 24 24" width="'+(sz||20)+'" height="'+(sz||20)+'" aria-hidden="true">'+(ICON_PATHS[n]||"")+"</svg>";
 const SECTIONS=[
- ["dashboard","داشبورد","▦"],["shops","مدیریت دوکان‌ها","🏪"],
- ["incomes","درآمدها","💵"],["expenses","مصارف","💸"],
- ["debts","بدهی‌ها","📒"],["monthly","گزارش‌های ماهانه","🗓"],["annual","گزارش‌های سالانه","📊"],
- ["users","مدیریت کاربران","👥"],["settings","تنظیمات سیستم","⚙️"]];
+ ["dashboard","داشبورد","dashboard"],["shops","مدیریت دوکان‌ها","store"],
+ ["incomes","درآمد","up"],["expenses","مصارف","down"],
+ ["debts","بدهی‌ها","coins"],["monthly","گزارش‌های ماهانه","cal"],["annual","گزارش‌های سالانه","chart"],
+ ["users","مدیریت کاربران","users"],["settings","تنظیمات سیستم","settings"]];
 const GUEST_SECTIONS=SECTIONS.slice(0,7).map(s=>s[0]);
 const SETUP_SQL=`create table if not exists public.market_admins (email text primary key, created_at timestamptz not null default now());
 create table if not exists public.market_state (id int primary key, data jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now());
@@ -355,7 +383,7 @@ function progHtml(paid,total){
   const col=p>=100?"var(--green)":p>0?"var(--amber)":"var(--red)";
   return '<div class="progRow"><div class="bar"><i style="width:'+p+'%;background:'+col+'"></i></div><span>'+p+"٪</span></div>";
 }
-function emptyHtml(msg){return '<div class="empty"><span class="big">🗂</span>'+esc(msg)+"</div>";}
+function emptyHtml(msg){return '<div class="empty"><span class="big">'+icon("folder",34)+'</span>'+esc(msg)+"</div>";}
 function statCard(title,val,cls,extra){
   return '<div class="stat '+(cls||"")+'"><span>'+esc(title)+"</span><b>"+money(val)+"</b>"+(extra?'<span class="pct">'+extra+"</span>":"")+"</div>";
 }
@@ -454,7 +482,7 @@ function payModal(bill,label,after){
       const err=addPayment(bill,{id:uid(),date:date,amount:intVal(fd,"amount"),method:fd.get("method")});
       if(err)return mErr(err);
       logActivity("ثبت پرداخت برای "+label);
-      save();renderAll();toast(label.startsWith("کرایه")||label.startsWith("برق")?"پرداخت ثبت شد و در درآمدها آمد.":"پرداخت ثبت شد.");if(after)after();});
+      save();renderAll();toast(label.startsWith("کرایه")||label.startsWith("برق")?"پرداخت ثبت شد و در درآمد آمد.":"پرداخت ثبت شد.");if(after)after();});
 }
 function confirmDel(msg,fn){if(!guard())return;confirmModal(msg,()=>{fn();save();renderAll();});}
 /* ===== آمار دوره ===== */
@@ -465,7 +493,7 @@ function periodStats(p){
   const rentExp=sum(rb,b=>+b.amount||0),rentPaid=sum(rb,paidOf);
   const elecExp=sum(eb,b=>+b.amount||0),elecPaid=sum(eb,paidOf);
   /* درآمد نقدی ماه: پرداخت کرایه/برق با تاریخ ثبت پرداخت شمرده می‌شود و
-     همان پرداخت خودکار در درآمدها می‌آید؛ درآمد دستیِ کرایه/برق دوباره شمرده نمی‌شود. */
+     همان پرداخت خودکار در درآمد می‌آید؛ درآمد دستیِ کرایه/برق دوباره شمرده نمی‌شود. */
   const rentCash=cashIn(S.rentBills),elecCash=cashIn(S.electricityBills);
   const otherInc=sum(S.incomes.filter(i=>i.date&&i.date.startsWith(p)&&i.category!=="کرایه دوکان"&&i.category!=="برق دوکان"),i=>+i.amount||0);
   const exp=sum(S.expenses.filter(i=>i.date&&i.date.startsWith(p)),i=>+i.amount||0);
@@ -487,9 +515,15 @@ function catBars(items,catKey,color){
 /* ===== پوسته و ناوبری ===== */
 function visibleSections(){return isAdmin?SECTIONS:SECTIONS.filter(s=>GUEST_SECTIONS.includes(s[0]));}
 function buildShell(){
+  document.querySelectorAll("[data-ic]").forEach(e=>e.innerHTML=icon(e.dataset.ic,17));
+  $("menuBtn").innerHTML=icon("menu",19);
+  $("closeDrawerBtn").innerHTML=icon("x",18);
+  $("closeDrawerBtn").onclick=closeDrawer;
+  $("loginBtnTop").innerHTML=icon("key",15)+'<span id="loginLblTop">'+(userEmail?"خروج":"ورود مدیران")+"</span>";
+  $("loginBtnTop").onclick=loginFlow;
   $("nav").innerHTML=visibleSections().map(([id,t,ic])=>'<button data-sec="'+id+'" class="'+(id===curSec?"active":"")+'"><span class="ic">'+ic+'</span><span class="lbl">'+t+"</span></button>").join("");
   document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{showSec(b.dataset.sec);closeDrawer();});
-  const bn=[["dashboard","داشبورد","▦"],["shops","دوکان‌ها","🏪"],["incomes","درآمدها","💵"],["expenses","مصارف","💸"],["more","بیشتر","☰"]];
+  const bn=[["dashboard","داشبورد","dashboard"],["shops","دوکان‌ها","store"],["incomes","درآمد","up"],["expenses","مصارف","down"],["more","بیشتر","menu"]];
   $("bottomNav").innerHTML=bn.map(([id,t,ic])=>'<button data-sec="'+id+'" class="'+(id===curSec?"active":"")+'"><span class="ic">'+ic+"</span>"+t+"</button>").join("");
   document.querySelectorAll("#bottomNav button").forEach(b=>b.onclick=()=>{if(b.dataset.sec==="more")openDrawer();else showSec(b.dataset.sec);});
   $("sections").innerHTML=SECTIONS.map(([id])=>'<section id="sec-'+id+'" class="'+(id===curSec?"active":"")+'"></section>').join("");
@@ -531,7 +565,7 @@ function showSec(id){
   document.querySelectorAll("section").forEach(s=>s.classList.toggle("active",s.id==="sec-"+id));
   document.querySelectorAll("#nav button,#bottomNav button").forEach(b=>b.classList.toggle("active",b.dataset.sec===id));
   closeDrawer();unlockScroll();
-  syncHeader();renderAll();window.scrollTo(0,0);
+  syncHeader();renderAll();document.querySelector('main').scrollTo(0,0);
 }
 function applyTheme(){
   const t=S.settings.theme||"blue";
@@ -550,7 +584,7 @@ function applyTheme(){
 function applyBrand(){
   $("brandName").textContent=S.settings.marketName||"مارکت";
   document.title="مدیریت و حسابداری "+(S.settings.marketName||"مارکت");
-  $("logoBox").innerHTML=S.settings.logo?'<img src="'+S.settings.logo+'" alt="">':"🏪";
+  const logoHtml=S.settings.logo?'<img src="'+S.settings.logo+'" alt="">':icon("building",24);$("logoBox").innerHTML=logoHtml;$("logoBoxM").innerHTML=logoHtml;$("brandNameM").textContent=S.settings.marketName||"مارکت";
   applyTheme();
 }
 function showSetup(msg){
@@ -592,7 +626,7 @@ async function checkAdmin(email,announce){
     isAdmin=!!data;
   }catch(e){isAdmin=false;}
   document.body.classList.toggle("is-admin",isAdmin);
-  $("whoLbl").textContent=isAdmin?(userEmail+" — مدیر"):(userEmail?userEmail+" — فقط مشاهده":"مشاهده عمومی، فقط مشاهده");
+  $("whoLbl").innerHTML=isAdmin?"<b>"+esc(userEmail)+"</b><br><small>مدیر — امکان ویرایش</small>":(userEmail?"<b>"+esc(userEmail)+"</b><br><small>فقط مشاهده — بدون امکان تغییر</small>":"<b>مشاهدهٔ عمومی</b><br><small>فقط مشاهده — بدون امکان تغییر</small>");
   $("loginLbl").textContent=userEmail?"خروج":"ورود مدیران";
   if(!isAdmin&&!GUEST_SECTIONS.includes(curSec))curSec="dashboard";
   buildShell();showSec(curSec);
@@ -602,7 +636,7 @@ function loginFlow(){
   if(userEmail){
     sb.auth.signOut();userEmail="";isAdmin=false;
     document.body.classList.remove("is-admin");
-    $("whoLbl").textContent="مشاهده عمومی، فقط مشاهده";$("loginLbl").textContent="ورود مدیران";
+    $("whoLbl").innerHTML="<b>مشاهدهٔ عمومی</b><br><small>فقط مشاهده — بدون امکان تغییر</small>";$("loginLbl").textContent="ورود مدیران";
     if(!GUEST_SECTIONS.includes(curSec))curSec="dashboard";
     buildShell();showSec(curSec);toast("خارج شدید.");return;
   }
@@ -632,6 +666,10 @@ function save(){
 /* ===== داشبورد ===== */
 function renderDashboard(){
   const st=periodStats(pk());
+  const bigCards=
+    statCard("جملهٔ درآمد ماه",st.totalInc,"green","کرایه و برق وصول‌شدهٔ دوکان‌ها + درآمد دیگر")+
+    statCard("جملهٔ مصارف ماه",st.exp,"red","مصارف ثبت‌شده این ماه")+
+    statCard("بدهی‌های ثبت‌شدهٔ ماه",st.debtRegistered,st.debtRegistered>0?"amber":"","باقی‌مانده همهٔ بدهی‌ها: "+money(st.debtRemain));
   const cards=
     statCard("کرایه مورد انتظار",st.rentExp)+
     statCard("کرایه وصول‌شده",st.rentCash,"green",pctOf(st.rentPaid,st.rentExp)+"٪ سندهای ماه وصول شده")+
@@ -639,12 +677,10 @@ function renderDashboard(){
     statCard("برق مورد انتظار",st.elecExp)+
     statCard("برق وصول‌شده",st.elecCash,"green",pctOf(st.elecPaid,st.elecExp)+"٪ بل‌های ماه وصول شده")+
     statCard("باقی‌مانده برق",st.elecRem,st.elecRem>0?"amber":"")+
-    statCard("درآمد دیگر",st.otherInc)+
-    statCard("مجموع درآمد",st.totalInc,"green")+
-    statCard("مصارف",st.exp,"red","مصارف ثبت‌شده این ماه")+
-    statCard("بدهی‌ها",st.debtRemain,st.debtRemain>0?"amber":"","باقی‌مانده کل • پرداخت این ماه: "+money(st.debtPaid))+
-    statCard("مطالبات (همه ماه‌ها)",st.claims,st.claims>0?"amber":"")+
-    statCard("جریان نقدی خالص",st.net,st.net>=0?"green":"red");
+    statCard("درآمد دیگر ماه",st.otherInc)+
+    statCard("پرداخت بدهی ماه",st.debtPaid)+
+    statCard("مطالبات باقی‌مانده (همه ماه‌ها)",st.claims,st.claims>0?"amber":"")+
+    statCard("جریان نقدی خالص ماه",st.net,st.net>=0?"green":"red");
   let mx=1;const months=[];
   for(let m=1;m<=12;m++){const s=periodStats(pkey(period.y,m));months.push(s);mx=Math.max(mx,s.totalInc,s.exp);}
   const chart=months.map((s,i)=>'<div class="col"><div class="bars">'+
@@ -661,7 +697,7 @@ function renderDashboard(){
   const expItems=S.expenses.filter(e=>e.date&&e.date.startsWith(pk()));
   const debts=S.debts.map(d=>({d,rem:remainingOf(d)})).filter(x=>x.rem>0).sort((a,b)=>b.rem-a.rem).slice(0,6);
   const debtHtml=debts.length?debts.map(({d,rem})=>'<div class="hbar"><span class="nm">'+esc(d.title)+'</span><div class="bar"><i style="width:'+pctOf(paidOf(d),+d.amount||0)+'%;background:var(--amber)"></i></div><b>'+money(rem)+"</b></div>").join(""):'<div class="meta">بدهی باقی‌مانده‌ای نیست.</div>';
-  $("sec-dashboard").innerHTML='<div class="cards">'+cards+"</div>"+
+  $("sec-dashboard").innerHTML='<div class="secHead"><div><h3>داشبورد مالی '+periodLabel(pk())+'</h3><div class="meta">'+S.shops.length+' دوکان ثبت‌شده</div></div></div><div class="cards big3">'+bigCards+"</div><div class=\"cards\">"+cards+"</div>"+
     '<div class="card"><h4>درآمد و مصارف سال '+period.y+'</h4><div class="legend"><span><span class="dot" style="background:var(--green)"></span> درآمد</span><span><span class="dot" style="background:var(--red)"></span> مصارف</span></div><div class="chart">'+chart+"</div></div>"+
     '<div class="grid2"><div class="card"><h4>وضعیت پرداخت دوکان‌ها — '+periodLabel(pk())+"</h4>"+donut+"</div>"+
     '<div class="card"><h4>درآمد این ماه — '+periodLabel(pk())+"</h4>"+
@@ -701,7 +737,7 @@ function renderShops(){
     const amt=b?+b.amount||0:(sh.hasRent?rateForPeriod(sh,pk()):0);
     const paid=b?paidOf(b):0,rem=b?remainingOf(b):amt;
     const eAmt=eb?+eb.amount||0:0,ePaid=eb?paidOf(eb):0,eRem=eb?remainingOf(eb):0;
-    return '<div class="shopCard"><div class="shopTop"><div class="shopImg">'+(sh.image?'<img src="'+sh.image+'" alt="">':"🏪")+"</div>"+
+    return '<div class="shopCard"><div class="shopTop"><div class="shopImg">'+(sh.image?'<img src="'+sh.image+'" alt="">':icon("store",28))+"</div>"+
       '<div style="flex:1;min-width:0"><h5>دوکان '+esc(sh.number)+"</h5>"+shopStatusBadge(sh)+
       '<div class="meta">منزل '+esc(sh.floor)+(sh.type?" • "+esc(sh.type):"")+(sh.name?"<br>"+esc(sh.name):"")+
       (sh.tenant?"<br>مستأجر: "+esc(sh.tenant):"")+(sh.phone?"<br>تماس: "+esc(sh.phone):"")+"</div></div></div>"+
@@ -991,7 +1027,7 @@ function delElecBill(id){
   });
 }
 
-/* ===== درآمدها ===== */
+/* ===== درآمد ===== */
 function unifiedIncomes(p){
   const rows=[];
   S.rentBills.forEach(b=>(b.payments||[]).forEach(pay=>{
@@ -1151,7 +1187,7 @@ function renderDebts(){
     const dPaid=paidOf(d),dRem=remainingOf(d);
     const thisMonth=(d.payments||[]).filter(x=>x.date&&x.date.startsWith(p)).reduce((s,x)=>s+(+x.amount||0),0);
     const share=monthPaid?Math.floor(thisMonth/monthPaid*100):0;
-    return '<div class="shopCard"><div class="shopTop"><div class="shopImg">📒</div>'+
+    return '<div class="shopCard"><div class="shopTop"><div class="shopImg">"+icon("coins",28)+"</div>'+
       '<div style="flex:1;min-width:0"><h5>'+esc(d.title)+"</h5>"+debtStatus(d)+
       '<div class="meta">'+(d.person?"طرف: "+esc(d.person)+"<br>":"")+(d.date?"تاریخ: "+dateLabel(d.date):"")+"</div></div></div>"+
       '<div class="kv"><span>اصل بدهی</span><b>'+money(d.amount)+'</b></div>'+
