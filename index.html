@@ -121,6 +121,8 @@ body:not(.is-admin) .admin-only{display:none!important}
 .legend{display:flex;gap:16px;font-size:12.5px;color:var(--dim);margin-bottom:6px}
 .hbar{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px}
 .hbar .nm{min-width:96px}
+.hbar .bar{background:transparent;overflow:visible}
+.hbar .bar i{margin-inline-end:auto}
 .donutWrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 .donut{width:150px;height:150px;border-radius:50%;position:relative;flex:0 0 150px}
 .donut::after{content:"";position:absolute;inset:26px;border-radius:50%;background:var(--surface)}
@@ -180,6 +182,23 @@ aside{height:100vh;height:100dvh;max-height:100dvh}
   .modal{max-width:100%;border-radius:18px 18px 0 0;max-height:94vh}
   header{padding:9px 12px}
   .cards{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+}
+/* کارت دوکان جمع‌وجور در موبایل: حداقل ۳ دوکان در یک صفحه */
+@media(max-width:860px){
+  .gridCards{gap:8px}
+  .shopListCard{padding:9px 10px;gap:5px;border-radius:12px}
+  .shopListCard .shopTop{gap:8px;align-items:center}
+  .shopListCard .shopImg{width:40px;height:40px;flex-basis:40px;border-radius:10px}
+  .shopListCard h5{display:inline-block;font-size:15px;margin-left:6px}
+  .shopListCard .badge{padding:1px 8px;font-size:11px}
+  .shopListCard .meta{font-size:12px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .shopListCard .shopFlags{display:none}
+  .shopListCard .kv{padding:1px 0;font-size:12.5px;gap:6px}
+  .shopListCard .kv b{font-size:12.5px;white-space:nowrap}
+  .shopListCard .progRow{gap:7px;font-size:11px}
+  .shopListCard .bar{height:5px}
+  .shopListCard .cardBtns{flex-wrap:nowrap;gap:5px;padding-top:3px}
+  .shopListCard .cardBtns .btn{flex:1;min-height:36px;padding:6px 2px;font-size:12px;border-radius:9px;white-space:nowrap}
 }
 @media print{
   aside,header,#bottomNav,.toolbar,.cardBtns,.noPrint{display:none!important}
@@ -528,7 +547,7 @@ function catBars(items,catKey,color){
   const entries=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
   if(!entries.length)return '<div class="meta">داده‌ای در این دوره نیست.</div>';
   const mx=Math.max(1,...entries.map(e=>e[1]));
-  return entries.map(([c,v])=>'<div class="hbar"><span class="nm">'+esc(c)+'</span><div class="bar"><i style="width:'+Math.round(v/mx*100)+"%;background:"+(color||"var(--accent)")+'"></i></div><b>'+money(v)+"</b></div>").join("");
+  return entries.map(([c,v])=>'<div class="hbar"><span class="nm">'+esc(c)+'</span><div class="bar"><i style="width:'+(v/mx*100).toFixed(1)+"%;background:"+(color||"var(--accent)")+'"></i></div><b>'+money(v)+"</b></div>").join("");
 }
 
 /* ===== پوسته و ناوبری ===== */
@@ -799,14 +818,14 @@ function renderShops(){
     const amt=b?+b.amount||0:(sh.hasRent?rateForPeriod(sh,pk()):0);
     const paid=b?paidOf(b):0,rem=b?remainingOf(b):amt;
     const eAmt=eb?+eb.amount||0:0,ePaid=eb?paidOf(eb):0,eRem=eb?remainingOf(eb):0;
-    return '<div class="shopCard"><div class="shopTop"><div class="shopImg">'+(sh.image?'<img src="'+sh.image+'" alt="">':icon("store",28))+"</div>"+
+    return '<div class="shopCard shopListCard"><div class="shopTop"><div class="shopImg">'+(sh.image?'<img src="'+sh.image+'" alt="">':icon("store",22))+"</div>"+
       '<div style="flex:1;min-width:0"><h5>دوکان '+esc(sh.number)+"</h5>"+shopStatusBadge(sh)+
-      '<div class="meta">منزل '+esc(sh.floor)+(sh.type?" • "+esc(sh.type):"")+(sh.name?"<br>"+esc(sh.name):"")+
-      (sh.tenant?"<br>مستأجر: "+esc(sh.tenant):"")+(sh.phone?"<br>تماس: "+esc(sh.phone):"")+"</div></div></div>"+
-      '<div><span class="chip">'+(sh.hasRent?"کرایه دارد":"کرایه ندارد")+'</span> <span class="chip">'+(sh.hasElectricity?"برق دارد":"برق ندارد")+"</span></div>"+
-      '<div class="kv"><span>کرایه این ماه</span><b>'+money(amt)+" / پرداخت "+money(paid)+" / باقی "+money(rem)+'</b></div>'+
+      '<div class="meta">منزل '+esc(sh.floor)+(sh.type?" • "+esc(sh.type):"")+(sh.name?" • "+esc(sh.name):"")+
+      (sh.tenant?" • مستأجر: "+esc(sh.tenant):"")+(sh.phone?" • تماس: "+esc(sh.phone):"")+"</div></div></div>"+
+      '<div class="shopFlags"><span class="chip">'+(sh.hasRent?"کرایه دارد":"کرایه ندارد")+'</span> <span class="chip">'+(sh.hasElectricity?"برق دارد":"برق ندارد")+"</span></div>"+
+      '<div class="kv"><span>کرایه این ماه</span><b>'+fmt(amt)+" / پرداخت "+fmt(paid)+" / باقی "+fmt(rem)+" "+cur()+'</b></div>'+
       progHtml(paid,amt)+
-      '<div class="kv"><span>برق این ماه</span><b>'+(eb?money(eAmt)+" / پرداخت "+money(ePaid)+" / باقی "+money(eRem):"بل ندارد")+'</b></div>'+
+      '<div class="kv"><span>برق این ماه</span><b>'+(eb?fmt(eAmt)+" / پرداخت "+fmt(ePaid)+" / باقی "+fmt(eRem)+" "+cur():"بل ندارد")+'</b></div>'+
       (eb?progHtml(ePaid,eAmt):"")+
       '<div class="cardBtns">'+
       (sh.hasRent?'<button class="btn small admin-only" onclick="registerRent(\''+sh.id+'\')">ثبت کرایه</button>':"")+
