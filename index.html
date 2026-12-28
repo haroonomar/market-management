@@ -110,6 +110,9 @@ body:not(.is-admin) .admin-only{display:none!important}
 .shopImg{width:64px;height:64px;flex:0 0 64px;border-radius:12px;object-fit:cover;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--accent2);overflow:hidden}
 .shopImg img{width:100%;height:100%;object-fit:cover}
 .shopCard h5{margin:0;font-size:16px}
+.shopTenant{margin-inline-start:auto;align-self:center;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42%;text-align:left}
+.debtAmounts{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.debtProg{display:flex;align-items:center;gap:10px}.debtProg .progRow{flex:1}
 .meta{color:var(--dim);font-size:13px;line-height:1.9}
 .cardBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
 .histRow{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px}
@@ -199,6 +202,23 @@ aside{height:100vh;height:100dvh;max-height:100dvh}
   .shopListCard .bar{height:5px}
   .shopListCard .cardBtns{flex-wrap:nowrap;gap:5px;padding-top:3px}
   .shopListCard .cardBtns .btn{flex:1;min-height:36px;padding:6px 2px;font-size:12px;border-radius:9px;white-space:nowrap}
+  .shopTenant{font-size:13px}
+  /* کارت قرض جمع‌وجور: حداقل ۳ قرض در یک صفحه */
+  .debtCard{padding:9px 10px;gap:5px;border-radius:12px}
+  .debtCard .shopTop{gap:8px;align-items:center}
+  .debtCard .shopImg{width:40px;height:40px;flex-basis:40px;border-radius:10px}
+  .debtCard .shopImg svg{width:22px;height:22px}
+  .debtCard h5{display:inline-block;font-size:15px;margin-left:6px}
+  .debtCard .badge{padding:1px 8px;font-size:11px}
+  .debtCard .meta{font-size:12px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .debtAmounts{gap:0 12px}
+  .debtCard .kv{padding:1px 0;font-size:12.5px;gap:6px}
+  .debtCard .kv b{font-size:12.5px;white-space:nowrap}
+  .debtCard .progRow{gap:7px;font-size:11px}
+  .debtCard .bar{height:5px}
+  .debtCard .debtShare{font-size:11.5px}
+  .debtCard .cardBtns{flex-wrap:nowrap;gap:5px;padding-top:3px}
+  .debtCard .cardBtns .btn{flex:1;min-height:36px;padding:6px 2px;font-size:12px;border-radius:9px;white-space:nowrap}
 }
 @media print{
   aside,header,#bottomNav,.toolbar,.cardBtns,.noPrint{display:none!important}
@@ -280,7 +300,9 @@ key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 9.5-9.5"/><path d="M15.
 menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
 x:'<path d="M18 6 6 18M6 6l12 12"/>',
 wallet:'<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
-folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>'};
+folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+zap:'<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/>',
+receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8M8 11h8M8 15h5"/>'};
 const icon=(n,sz)=>'<svg viewBox="0 0 24 24" width="'+(sz||20)+'" height="'+(sz||20)+'" aria-hidden="true">'+(ICON_PATHS[n]||"")+"</svg>";
 const SECTIONS=[
  ["dashboard","داشبورد","dashboard"],["shops","مدیریت دوکان‌ها","store"],
@@ -828,7 +850,7 @@ function renderShops(){
     return '<div class="shopCard shopListCard"><div class="shopTop"><div class="shopImg">'+(sh.image?'<img src="'+sh.image+'" alt="">':icon("store",22))+"</div>"+
       '<div style="flex:1;min-width:0"><h5>دوکان '+esc(sh.number)+"</h5>"+shopStatusBadge(sh)+
       '<div class="meta">منزل '+esc(sh.floor)+(sh.type?" • "+esc(sh.type):"")+(sh.name?" • "+esc(sh.name):"")+
-      (sh.tenant?" • مستأجر: "+esc(sh.tenant):"")+(sh.phone?" • تماس: "+esc(sh.phone):"")+"</div></div></div>"+
+      (sh.phone?" • تماس: "+esc(sh.phone):"")+"</div></div>"+(sh.tenant?'<div class="shopTenant">'+esc(sh.tenant)+"</div>":"")+"</div>"+
       '<div class="shopFlags"><span class="chip">'+(sh.hasRent?"کرایه دارد":"کرایه ندارد")+'</span> <span class="chip">'+(sh.hasElectricity?"برق دارد":"برق ندارد")+"</span></div>"+
       '<div class="kv"><span>کرایه این ماه</span><b>'+fmt(amt)+" / پرداخت "+fmt(paid)+" / باقی "+fmt(rem)+" "+cur()+'</b></div>'+
       progHtml(paid,amt)+
@@ -972,7 +994,7 @@ function billCard(b,sh,kind){
     '<div class="kv"><span>مصرف</span><b>'+fmt((+b.current||0)-(+b.prev||0))+' کیلووات</b></div>'+
     '<div class="kv"><span>نرخ هر کیلووات</span><b>'+money(b.rate)+"</b></div>";
   }
-  return '<div class="shopCard"><div class="shopTop"><div class="shopImg">'+(sh&&sh.image?'<img src="'+sh.image+'" alt="">':kind==="elec"?"⚡":"🧾")+"</div>"+
+  return '<div class="shopCard"><div class="shopTop"><div class="shopImg">'+(sh&&sh.image?'<img src="'+sh.image+'" alt="">':kind==="elec"?icon("zap",22):icon("receipt",22))+"</div>"+
     '<div style="flex:1;min-width:0"><h5>'+esc(shopTitle(sh))+"</h5>"+statusBadge(b)+
     '<div class="meta">منزل '+esc(sh?sh.floor:"—")+(sh&&sh.tenant?" • "+esc(sh.tenant):"")+"<br>"+periodLabel(pk())+"</div></div></div>"+
     extra+
@@ -1277,15 +1299,14 @@ function renderDebts(){
     const dPaid=paidOf(d),dRem=remainingOf(d);
     const thisMonth=(d.payments||[]).filter(x=>x.date&&x.date.startsWith(p)).reduce((s,x)=>s+(+x.amount||0),0);
     const share=monthPaid?Math.floor(thisMonth/monthPaid*100):0;
-    return '<div class="shopCard"><div class="shopTop"><div class="shopImg">"+icon("coins",28)+"</div>'+
+    return '<div class="shopCard debtCard"><div class="shopTop"><div class="shopImg">'+icon("coins",22)+"</div>"+
       '<div style="flex:1;min-width:0"><h5>'+esc(d.title)+"</h5>"+debtStatus(d)+
-      '<div class="meta">'+(d.person?"طرف: "+esc(d.person)+"<br>":"")+(d.date?"تاریخ: "+dateLabel(d.date):"")+"</div></div></div>"+
-      ((d.category)?'<div class="meta">'+esc(d.category)+'</div>':"")+'<div class="kv"><span>اصل قرض</span><b>'+moneyCur(d.amount,debtCur(d))+'</b></div>'+
+      '<div class="meta debtMeta">'+[d.person?"طرف: "+esc(d.person):"",d.date?"تاریخ: "+dateLabel(d.date):"",d.category?esc(d.category):""].filter(Boolean).join(" • ")+"</div></div></div>"+
+      '<div class="debtAmounts"><div class="kv"><span>اصل قرض</span><b>'+moneyCur(d.amount,debtCur(d))+'</b></div>'+
       '<div class="kv"><span>پرداخت‌شده</span><b>'+moneyCur(dPaid,debtCur(d))+'</b></div>'+
       '<div class="kv"><span>پرداخت این ماه</span><b>'+moneyCur(thisMonth,debtCur(d))+'</b></div>'+
-      '<div class="kv"><span>باقی‌مانده</span><b>'+moneyCur(dRem,debtCur(d))+"</b></div>"+
-      progHtml(dPaid,+d.amount||0)+
-      '<div class="meta">سهم از پرداخت قرض این ماه: '+share+"٪</div>"+
+      '<div class="kv"><span>باقی‌مانده</span><b>'+moneyCur(dRem,debtCur(d))+"</b></div></div>"+
+      '<div class="debtProg">'+progHtml(dPaid,+d.amount||0)+'<span class="meta debtShare">سهم این ماه: '+share+"٪</span></div>"+
       '<div class="cardBtns">'+(dRem>0?'<button class="btn small admin-only" onclick="payDebt(\''+d.id+'\')">ثبت پرداخت</button>':"")+
       '<button class="btn ghost small" onclick="debtHistory(\''+d.id+'\')">سوابق</button>'+
       '<button class="btn ghost small admin-only" onclick="editDebt(\''+d.id+'\')">ویرایش</button>'+
