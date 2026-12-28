@@ -37,7 +37,8 @@ aside.collapsed .brandTxt,aside.collapsed nav .lbl,aside.collapsed .sideFoot .lb
 nav{flex:1;overflow-y:auto;padding:10px}
 nav button{display:flex;align-items:center;gap:10.4px;width:100%;text-align:right;background:none;border:1px solid transparent;color:var(--dim);padding:9.9px 12.8px;border-radius:10px;font-size:14.5px;font-weight:500;margin:2px 0;white-space:nowrap}
 nav button .ic{flex:0 0 20px;display:flex;align-items:center;justify-content:center}
-.ic svg,.logoBox svg,.shopImg svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic svg,.logoBox svg,.shopImg svg,button svg,.empty .big svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#closeDrawerBtn svg,#menuBtn svg{width:19px;height:19px}
 .logoBox svg{width:24px;height:24px;color:var(--accent)}
 .shopImg svg{width:28px;height:28px}
 nav button:hover{background:var(--surface2);color:var(--text)}
@@ -303,7 +304,7 @@ wallet:'<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h
 folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
 zap:'<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/>',
 receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8M8 11h8M8 15h5"/>'};
-const icon=(n,sz)=>'<svg viewBox="0 0 24 24" width="'+(sz||20)+'" height="'+(sz||20)+'" aria-hidden="true">'+(ICON_PATHS[n]||"")+"</svg>";
+const icon=(n,sz)=>'<svg viewBox="0 0 24 24" width="'+(sz||20)+'" height="'+(sz||20)+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICON_PATHS[n]||"")+"</svg>";
 const SECTIONS=[
  ["dashboard","داشبورد","dashboard"],["shops","مدیریت دوکان‌ها","store"],
  ["incomes","درآمد","up"],["expenses","مصارف","down"],
