@@ -748,15 +748,15 @@ function save(){
 function renderDashboard(){
   const st=periodStats(pk());
   const bigCards=
-    statCard("جملهٔ درآمد ماه",st.totalInc,"green","کرایه و برق وصول‌شدهٔ دوکان‌ها + درآمد دیگر")+
+    statCard("جملهٔ درآمد ماه",st.totalInc,"green","کرایه و برق داده‌شدهٔ دوکان‌ها + درآمد دیگر")+
     statCard("جملهٔ مصارف ماه",st.exp,"red","مصارف ثبت‌شده این ماه")+
     statCard("بدهی‌های ثبت‌شدهٔ ماه",st.debtRegistered,st.debtRegistered>0?"amber":"","باقی‌مانده همهٔ بدهی‌ها: "+money(st.debtRemain));
   const cards=
     statCard("کرایه مورد انتظار",st.rentExp)+
-    statCard("کرایه وصول‌شده",st.rentCash,"green",pctOf(st.rentPaid,st.rentExp)+"٪ سندهای ماه وصول شده")+
+    statCard("کرایه داده‌شده",st.rentCash,"green",pctOf(st.rentPaid,st.rentExp)+"٪ سندهای ماه داده شده")+
     statCard("باقی‌مانده کرایه",st.rentRem,st.rentRem>0?"amber":"")+
     statCard("برق مورد انتظار",st.elecExp)+
-    statCard("برق وصول‌شده",st.elecCash,"green",pctOf(st.elecPaid,st.elecExp)+"٪ بل‌های ماه وصول شده")+
+    statCard("برق داده‌شده",st.elecCash,"green",pctOf(st.elecPaid,st.elecExp)+"٪ بل‌های ماه داده شده")+
     statCard("باقی‌مانده برق",st.elecRem,st.elecRem>0?"amber":"")+
     statCard("درآمد دیگر ماه",st.otherInc)+
     statCard("پرداخت بدهی ماه",st.debtPaid)+
@@ -782,8 +782,8 @@ function renderDashboard(){
     '<div class="card"><h4>درآمد و مصارف سال '+period.y+'</h4><div class="legend"><span><span class="dot" style="background:var(--green)"></span> درآمد</span><span><span class="dot" style="background:var(--red)"></span> مصارف</span></div><div class="chart">'+chart+"</div></div>"+
     '<div class="grid2"><div class="card"><h4>وضعیت پرداخت دوکان‌ها — '+periodLabel(pk())+"</h4>"+donut+"</div>"+
     '<div class="card"><h4>درآمد این ماه — '+periodLabel(pk())+"</h4>"+
-    '<div class="kv"><span>کرایه وصول‌شده</span><b>'+money(st.rentCash)+'</b></div>'+
-    '<div class="kv"><span>برق وصول‌شده</span><b>'+money(st.elecCash)+'</b></div>'+
+    '<div class="kv"><span>کرایه داده‌شده</span><b>'+money(st.rentCash)+'</b></div>'+
+    '<div class="kv"><span>برق داده‌شده</span><b>'+money(st.elecCash)+'</b></div>'+
     '<div class="kv"><span>درآمد دیگر</span><b>'+money(st.otherInc)+'</b></div>'+
     '<div class="kv"><span>مجموع درآمد</span><b>'+money(st.totalInc)+"</b></div></div></div>"+
     '<div class="grid2"><div class="card"><h4>بدهی‌ها — '+periodLabel(pk())+"</h4>"+
@@ -1131,7 +1131,7 @@ function renderIncomes(){
       (r.auto?"":'<button class="btn ghost small" onclick="editIncome(\''+r.id+'\')">ویرایش</button> <button class="btn danger small" onclick="delIncome(\''+r.id+'\')">حذف</button>')+"</td></tr>").join("")+"</table></div>"
     :emptyHtml("درآمدی در این ماه ثبت نشده است.");
   $("sec-incomes").innerHTML=
-    '<div class="cards">'+statCard("کرایه نقدی وصول‌شده",rentCash,"green")+statCard("برق نقدی وصول‌شده",elecCash,"green")+
+    '<div class="cards">'+statCard("کرایه نقدی داده‌شده",rentCash,"green")+statCard("برق نقدی داده‌شده",elecCash,"green")+
     statCard("درآمد دیگر",other)+statCard("مجموع درآمد",rentCash+elecCash+other,"green")+"</div>"+
     '<div class="toolbar"><input placeholder="جستجو…" value="'+esc(F.incQ)+'" oninput="F.incQ=this.value;renderIncomes()"><span class="sp"></span>'+
     '<button class="btn ghost admin-only" onclick="catManager(\'inc\')">دسته‌های درآمد</button>'+
@@ -1331,8 +1331,8 @@ function delDebt(id){
 function monthlySummaryRows(p){
   const st=periodStats(p);
   return [
-   ["کرایه مورد انتظار",st.rentExp],["کرایه وصول‌شده (درآمد)",st.rentCash],["باقی‌مانده کرایه",st.rentRem],
-   ["برق مورد انتظار",st.elecExp],["برق وصول‌شده (درآمد)",st.elecCash],["باقی‌مانده برق",st.elecRem],
+   ["کرایه مورد انتظار",st.rentExp],["کرایه داده‌شده (درآمد)",st.rentCash],["باقی‌مانده کرایه",st.rentRem],
+   ["برق مورد انتظار",st.elecExp],["برق داده‌شده (درآمد)",st.elecCash],["باقی‌مانده برق",st.elecRem],
    ["درآمد دیگر",st.otherInc],["مجموع درآمد",st.totalInc],
    ["مصارف این ماه",st.exp],
    ["بدهی ثبت‌شده این ماه",st.debtRegistered],["پرداخت بدهی این ماه",st.debtPaid],["باقی‌مانده کل بدهی‌ها",st.debtRemain],
@@ -1474,7 +1474,7 @@ function annualReportHtml(){
   const tot=k=>rows.reduce((s,r)=>s+r[k],0);
   return "<h2 style='margin:0 0 4px'>گزارش سالانه "+esc(S.settings.marketName||"مارکت")+" — سال "+annualYear+"</h2>"+
   "<div style='color:#666;margin-bottom:12px'>واحد پول: "+esc(cur())+"</div>"+
-  "<table><tr>"+["ماه","کرایه مورد انتظار","کرایه وصول","برق مورد انتظار","برق وصول","درآمد دیگر","مجموع درآمد","مصارف","پرداخت بدهی","خالص"].map(h=>"<th>"+h+"</th>").join("")+"</tr>"+
+  "<table><tr>"+["ماه","کرایه مورد انتظار","کرایه داده‌شده","برق مورد انتظار","برق داده‌شده","درآمد دیگر","مجموع درآمد","مصارف","پرداخت بدهی","خالص"].map(h=>"<th>"+h+"</th>").join("")+"</tr>"+
   rows.map(r=>"<tr><td>"+MONTHS[r.m-1]+"</td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td>"+fmt(r[k])+"</td>").join("")+"</tr>").join("")+
   "<tr><td><b>مجموع سال</b></td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td><b>"+fmt(tot(k))+"</b></td>").join("")+"</tr></table>";
 }
@@ -1487,7 +1487,7 @@ function renderAnnual(){
     '<div class="b" title="مصارف '+esc(money(r.exp))+'" style="height:'+Math.round(r.exp/mx*140)+'px;background:var(--red)"></div></div>'+MONTHS[r.m-1]+"</div>").join("");
   const floors=[...new Set(S.shops.map(s=>s.floor))].sort((a,b)=>a-b);
   const years=[];for(let y=todayJ[0]-7;y<=todayJ[0]+7;y++)years.push(y);
-  const table='<div class="tblwrap"><table><tr><th>ماه</th><th>کرایه مورد انتظار</th><th>کرایه وصول</th><th>برق مورد انتظار</th><th>برق وصول</th><th>درآمد دیگر</th><th>مجموع درآمد</th><th>مصارف</th><th>پرداخت بدهی</th><th>خالص</th></tr>'+
+  const table='<div class="tblwrap"><table><tr><th>ماه</th><th>کرایه مورد انتظار</th><th>کرایه داده‌شده</th><th>برق مورد انتظار</th><th>برق داده‌شده</th><th>درآمد دیگر</th><th>مجموع درآمد</th><th>مصارف</th><th>پرداخت بدهی</th><th>خالص</th></tr>'+
     rows.map(r=>"<tr><td>"+MONTHS[r.m-1]+"</td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td>"+fmt(r[k])+"</td>").join("")+"</tr>").join("")+
     "<tr><td><b>مجموع سال</b></td>"+["rentExp","rentPaid","elecExp","elecPaid","other","total","exp","debtPaid","net"].map(k=>"<td><b>"+fmt(tot(k))+"</b></td>").join("")+"</tr></table></div>";
   const mobileCards='<div class="gridCards" style="margin-top:14px">'+rows.map(r=>
@@ -1516,7 +1516,7 @@ function renderAnnual(){
 }
 function downloadAnnualCsv(){
   const rows=[["گزارش سالانه",S.settings.marketName||"مارکت","سال "+annualYear],
-  ["ماه","کرایه مورد انتظار","کرایه وصول","برق مورد انتظار","برق وصول","درآمد دیگر","مجموع درآمد","مصارف","پرداخت بدهی","خالص"]];
+  ["ماه","کرایه مورد انتظار","کرایه داده‌شده","برق مورد انتظار","برق داده‌شده","درآمد دیگر","مجموع درآمد","مصارف","پرداخت بدهی","خالص"]];
   annualRows().forEach(r=>rows.push([MONTHS[r.m-1],r.rentExp,r.rentPaid,r.elecExp,r.elecPaid,r.other,r.total,r.exp,r.debtPaid,r.net]));
   downloadCsvFile("annual-"+annualYear+".csv",rows);
   toast("CSV دانلود شد.");
