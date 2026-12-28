@@ -237,6 +237,7 @@ aside{height:100vh;height:100dvh;max-height:100dvh}
    اتصال Supabase — برای پروژه تازه فقط این دو مقدار را عوض کنید.
    کلید anon عمومی است؛ امنیت با RLS تأمین می‌شود.
    ============================================================ */
+const MAIN_ADMIN_EMAIL="haroon1234qwer5t@gmail.com";
 const SUPABASE_URL="https://ayfhcbjwkrxnqupyhuhc.supabase.co";
 const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5ZmhjYmp3a3J4bnF1cHlodWhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0Njc1MTIsImV4cCI6MjExNDA0MzUxMn0.bXARHc8oc1bc04P1SanHie_GpHU6mFQ2GG3vJnTRJVk";
 const MONTHS=["حمل","ثور","جوزا","سرطان","اسد","سنبله","میزان","عقرب","قوس","جدی","دلو","حوت"];
@@ -267,15 +268,18 @@ const SECTIONS=[
  ["debts","بدهی‌ها","coins"],["monthly","گزارش‌های ماهانه","cal"],["annual","گزارش‌های سالانه","chart"],
  ["users","مدیریت کاربران","users"],["settings","تنظیمات سیستم","settings"]];
 const GUEST_SECTIONS=SECTIONS.slice(0,7).map(s=>s[0]);
-const SETUP_SQL=`create table if not exists public.market_admins (email text primary key, created_at timestamptz not null default now());
+const SETUP_SQL=`create table if not exists public.market_admins (email text primary key, role text not null default 'manager' check (role in ('main','manager')), created_at timestamptz not null default now());
+alter table public.market_admins add column if not exists role text not null default 'manager';
 create table if not exists public.market_state (id int primary key, data jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now());
 alter table public.market_admins enable row level security;
 alter table public.market_state enable row level security;
-create or replace function public.is_market_admin() returns boolean language sql security definer stable set search_path=public as $$ select exists(select 1 from public.market_admins where email=(auth.jwt()->>'email')); $$;
+create or replace function public.is_market_admin() returns boolean language sql security definer stable set search_path=public as $$ select exists(select 1 from public.market_admins where lower(email)=lower(coalesce(auth.jwt()->>'email',''))); $$;
+create or replace function public.is_market_main_admin() returns boolean language sql security definer stable set search_path=public as $$ select exists(select 1 from public.market_admins where lower(email)=lower(coalesce(auth.jwt()->>'email','')) and role='main'); $$;
 grant select on public.market_state to anon, authenticated;
 grant insert, update, delete on public.market_state to authenticated;
 grant select, insert, update, delete on public.market_admins to authenticated;
 grant execute on function public.is_market_admin() to anon, authenticated;
+grant execute on function public.is_market_main_admin() to anon, authenticated;
 drop policy if exists "market_state_select_all" on public.market_state;
 create policy "market_state_select_all" on public.market_state for select to anon, authenticated using (true);
 drop policy if exists "market_state_insert_admin" on public.market_state;
@@ -285,14 +289,20 @@ create policy "market_state_update_admin" on public.market_state for update to a
 drop policy if exists "market_state_delete_admin" on public.market_state;
 create policy "market_state_delete_admin" on public.market_state for delete to authenticated using (public.is_market_admin());
 drop policy if exists "market_admins_select_self_or_admin" on public.market_admins;
-create policy "market_admins_select_self_or_admin" on public.market_admins for select to authenticated using (email=(auth.jwt()->>'email') or public.is_market_admin());
+create policy "market_admins_select_self_or_admin" on public.market_admins for select to authenticated using (lower(email)=lower(coalesce(auth.jwt()->>'email','')) or public.is_market_admin());
 drop policy if exists "market_admins_insert_admin" on public.market_admins;
-create policy "market_admins_insert_admin" on public.market_admins for insert to authenticated with check (public.is_market_admin());
+drop policy if exists "market_admins_insert_main" on public.market_admins;
+create policy "market_admins_insert_main" on public.market_admins for insert to authenticated with check (public.is_market_main_admin() and role='manager');
 drop policy if exists "market_admins_update_admin" on public.market_admins;
-create policy "market_admins_update_admin" on public.market_admins for update to authenticated using (public.is_market_admin()) with check (public.is_market_admin());
+drop policy if exists "market_admins_update_main" on public.market_admins;
+create policy "market_admins_update_main" on public.market_admins for update to authenticated using (public.is_market_main_admin() and role<>'main') with check (public.is_market_main_admin() and role='manager');
 drop policy if exists "market_admins_delete_admin" on public.market_admins;
-create policy "market_admins_delete_admin" on public.market_admins for delete to authenticated using (public.is_market_admin());
-insert into public.market_state(id,data) values(1,'{}'::jsonb) on conflict(id) do nothing;`;
+drop policy if exists "market_admins_delete_main" on public.market_admins;
+create policy "market_admins_delete_main" on public.market_admins for delete to authenticated using (public.is_market_main_admin() and role<>'main');
+insert into public.market_admins(email,role) values('haroon1234qwer5t@gmail.com','main') on conflict(email) do update set role='main';
+update public.market_admins set role='manager' where lower(email)<>'haroon1234qwer5t@gmail.com';
+insert into public.market_state(id,data) values(1,'{}'::jsonb) on conflict(id) do nothing;
+`;
 
 /* ===== منطق خالص ===== */
 function emptyState(){return{settings:{marketName:"مارکت",logo:"",electricityRate:3,theme:"blue",currency:"افغانی",customColors:{}},shops:[],rentBills:[],electricityBills:[],incomes:[],expenses:[],debts:[],incomeCats:[],expenseCats:[],closedMonths:[],activity:[]};}
@@ -340,7 +350,7 @@ function gregorianToJalali(gy,gm,gd){
   return[jy,jm,jd];
 }
 /* ===== وضعیت برنامه ===== */
-let S=emptyState(),sb=null,isAdmin=false,userEmail="",dbReady=false,saveTimer=null,curSec="dashboard";
+let S=emptyState(),sb=null,isAdmin=false,isMainAdmin=false,userEmail="",dbReady=false,saveTimer=null,curSec="dashboard";
 const now=new Date(),todayJ=gregorianToJalali(now.getFullYear(),now.getMonth()+1,now.getDate());
 let period={y:todayJ[0],m:todayJ[1]};
 let annualYear=todayJ[0];
@@ -366,6 +376,7 @@ function toast(msg,isErr){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className="";},4500);
 }
 function guard(){if(!isAdmin){toast("فقط مدیران می‌توانند ویرایش کنند.",true);return false;}return true;}
+function guardMain(){if(!isMainAdmin){toast("فقط مدیر اصلی می‌تواند مدیر اضافه یا حذف کند.",true);return false;}return true;}
 function guardOpen(p){if(isClosed(p)){toast("این ماه بسته شده است؛ برای ویرایش ابتدا ماه را باز کنید.",true);return false;}return true;}
 function logActivity(text){
   S.activity=S.activity||[];
@@ -417,7 +428,7 @@ function openModal(title,bodyHtml,onSubmit,opts){
   opts=opts||{};modalImage=opts.image||"";
   const box=$("modalBox");box.className="modal"+(opts.wide?" wide":"");
   box.innerHTML="<h3>"+esc(title)+'</h3><form id="mForm">'+bodyHtml+
-    '<div class="err" id="mErr"></div><div class="modalBtns">'+
+    '<div class="err" id="mErr"></div>'+(opts.extra||"")+'<div class="modalBtns">'+
     (opts.hideSubmit?"":'<button class="btn" type="submit">'+esc(opts.submitLabel||"ثبت")+"</button>")+
     '<button class="btn ghost" type="button" id="mCancel">'+esc(opts.cancelLabel||"لغو")+"</button></div></form>";
   $("modalBg").style.display="flex";modalSubmit=onSubmit;
@@ -614,6 +625,7 @@ async function init(){
   buildShell();applyBrand();renderAll();
   if(!window.supabase){showSetup("کتابخانه Supabase از CDN لود نشد؛ اتصال اینترنت را بررسی کنید.");return;}
   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  sb.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"&&session)setPasswordFlow(session.user.email);});
   try{
     const{data,error}=await sb.from("market_state").select("data").eq("id",1).maybeSingle();
     if(error)throw error;
@@ -629,12 +641,14 @@ async function init(){
 async function checkAdmin(email,announce){
   userEmail=email||"";
   try{
-    const{data,error}=await sb.from("market_admins").select("email").eq("email",email).maybeSingle();
-    if(error)throw error;
-    isAdmin=!!data;
-  }catch(e){isAdmin=false;}
+    let r=await sb.from("market_admins").select("email,role").eq("email",email).maybeSingle();
+    if(r.error)r=await sb.from("market_admins").select("email").eq("email",email).maybeSingle();
+    if(r.error)throw r.error;
+    isAdmin=!!r.data;
+    isMainAdmin=isAdmin&&(r.data.role==="main"||String(email).toLowerCase()===MAIN_ADMIN_EMAIL);
+  }catch(e){isAdmin=false;isMainAdmin=false;}
   document.body.classList.toggle("is-admin",isAdmin);
-  $("whoLbl").innerHTML=isAdmin?"<b>"+esc(userEmail)+"</b><br><small>مدیر — امکان ویرایش</small>":(userEmail?"<b>"+esc(userEmail)+"</b><br><small>فقط مشاهده — بدون امکان تغییر</small>":"<b>مشاهدهٔ عمومی</b><br><small>فقط مشاهده — بدون امکان تغییر</small>");
+  $("whoLbl").innerHTML=isAdmin?"<b>"+esc(userEmail)+"</b><br><small>"+(isMainAdmin?"مدیر اصلی — ویرایش و افزودن مدیر":"مدیر — فقط ویرایش اطلاعات")+"</small>":(userEmail?"<b>"+esc(userEmail)+"</b><br><small>فقط مشاهده — بدون امکان تغییر</small>":"<b>مشاهدهٔ عمومی</b><br><small>فقط مشاهده — بدون امکان تغییر</small>");
   $("loginLbl").textContent=userEmail?"خروج":"ورود مدیران";
   if(!isAdmin&&!GUEST_SECTIONS.includes(curSec))curSec="dashboard";
   buildShell();showSec(curSec);
@@ -642,7 +656,7 @@ async function checkAdmin(email,announce){
 }
 function loginFlow(){
   if(userEmail){
-    sb.auth.signOut();userEmail="";isAdmin=false;
+    sb.auth.signOut();userEmail="";isAdmin=false;isMainAdmin=false;
     document.body.classList.remove("is-admin");
     $("whoLbl").innerHTML="<b>مشاهدهٔ عمومی</b><br><small>فقط مشاهده — بدون امکان تغییر</small>";$("loginLbl").textContent="ورود مدیران";
     if(!GUEST_SECTIONS.includes(curSec))curSec="dashboard";
@@ -656,7 +670,47 @@ function loginFlow(){
       const{data,error}=await sb.auth.signInWithPassword({email:fd.get("email").trim(),password:fd.get("password")});
       if(error)return mErr("ورود ناموفق: "+error.message);
       await checkAdmin(data.user.email,true);return true;
-    },{submitLabel:"ورود"});
+    },{submitLabel:"ورود",extra:'<div class="meta" style="margin-top:12px">مدیر تازه‌ای که مدیر اصلی اضافه کرده: اول با همان ایمیل ثبت‌نام کن و رمز خودت را بساز، یا لینک تعیین رمز بگیر.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn ghost small" onclick="registerFlow()">ثبت‌نام و تعیین رمز</button><button type="button" class="btn ghost small" onclick="resetFlow()">ارسال لینک تعیین رمز</button></div>'});
+}
+function registerFlow(){
+  if(!sb){toast("اتصال به Supabase برقرار نیست.",true);return;}
+  openModal("ثبت‌نام مدیر تازه",
+    '<label>ایمیل (همان ایمیلی که مدیر اصلی اضافه کرده)</label><input name="email" type="email" required autocomplete="username">'+
+    '<label>رمز عبور تازه</label><input name="password" type="password" required minlength="6" autocomplete="new-password">'+
+    '<div class="meta">فقط ایمیلی که مدیر اصلی در فهرست مدیران گذاشته باشد بعد از ثبت‌نام می‌تواند ویرایش کند؛ بقیه فقط مشاهده می‌کنند.</div>',
+    async fd=>{
+      const email=fd.get("email").trim().toLowerCase();
+      const{data,error}=await sb.auth.signUp({email:email,password:fd.get("password"),options:{emailRedirectTo:location.href.split("#")[0]}});
+      if(error)return mErr("ثبت‌نام ناموفق: "+error.message);
+      if(data.session){await checkAdmin(email,true);toast("ثبت‌نام تمام شد.");}
+      else toast("ثبت‌نام ثبت شد؛ ایمیلت را تأیید کن، بعد با همان ایمیل و رمز وارد شو.");
+      return true;
+    },{submitLabel:"ثبت‌نام"});
+}
+function resetFlow(){
+  if(!sb){toast("اتصال به Supabase برقرار نیست.",true);return;}
+  openModal("لینک تعیین رمز",
+    '<label>ایمیل مدیر</label><input name="email" type="email" required autocomplete="username">'+
+    '<div class="meta">لینک تعیین رمز به همین ایمیل فرستاده می‌شود؛ روی لینک بزن و رمز تازه بساز. اگر حسابت هنوز ساخته نشده، از «ثبت‌نام و تعیین رمز» استفاده کن.</div>',
+    async fd=>{
+      const email=fd.get("email").trim().toLowerCase();
+      const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split("#")[0]});
+      if(error)return mErr("ارسال لینک ناموفق: "+error.message);
+      toast("لینک تعیین رمز به ایمیلت فرستاده شد.");return true;
+    },{submitLabel:"ارسال لینک"});
+}
+function setPasswordFlow(email){
+  openModal("تعیین رمز تازه",
+    '<div class="meta">برای '+esc(email||"")+' رمز تازه بساز.</div>'+
+    '<label>رمز عبور تازه</label><input name="password" type="password" required minlength="6" autocomplete="new-password">',
+    async fd=>{
+      const{error}=await sb.auth.updateUser({password:fd.get("password")});
+      if(error)return mErr("تعیین رمز ناموفق: "+error.message);
+      toast("رمز ساخته شد؛ حالا وارد حسابت هستی.");
+      const{data}=await sb.auth.getSession();
+      if(data.session)await checkAdmin(data.session.user.email,true);
+      return true;
+    },{submitLabel:"ذخیره رمز"});
 }
 function save(){
   if(!isAdmin){$("saveStatus").textContent="فقط‌خواندنی";return;}
@@ -1454,44 +1508,55 @@ let adminsCache=null;
 async function renderUsers(){
   const el=$("sec-users");
   if(!isAdmin){el.innerHTML=emptyHtml("این بخش فقط برای مدیران است.");return;}
-  el.innerHTML='<div class="toolbar"><span class="sp"></span><button class="btn" onclick="addAdmin()">+ افزودن مدیر با ایمیل</button></div>'+
-  '<div class="meta" style="margin-bottom:12px">در نسخه گیت‌هاب، کاربران همان مدیران Supabase‌اند: هر مدیر دسترسی کامل دارد؛ نقش‌های ویرایشگر/مشاهده‌گر و بخش‌های مجاز در این نسخه جدا نیستند. مهمان‌ها بدون ورود فقط ۹ بخش اول را می‌بینند و نمی‌توانند تغییر دهند.</div>'+
+  el.innerHTML='<div class="toolbar"><span class="sp"></span>'+
+  (isMainAdmin?'<button class="btn" onclick="addAdmin()">+ افزودن مدیر با ایمیل</button>':'')+'</div>'+
+  '<div class="meta" style="margin-bottom:12px">'+
+  (isMainAdmin?"تو مدیر اصلی هستی: می‌توانی مدیر تازه اضافه یا حذف کنی. مدیر تازه بعد از افزودن، از دکمه «ورود مدیران» با همان ایمیل ثبت‌نام و رمز خودش را می‌سازد (یا لینک تعیین رمز می‌گیرد)."
+              :"تو مدیر هستی: همه اطلاعات برنامه (دوکان، کرایه، برق، درآمد، مصارف و بدهی) را می‌توانی ویرایش کنی، اما افزودن یا حذف مدیر فقط کار مدیر اصلی است.")+
+  ' مهمان‌ها بدون ورود فقط مشاهده می‌کنند و نمی‌توانند تغییر دهند.</div>'+
   '<div id="adminsBox">'+(adminsCache===null?"در حال خواندن فهرست مدیران…":"")+"</div>";
   if(adminsCache===null&&sb){
     try{
-      const{data,error}=await sb.from("market_admins").select("email,created_at").order("email");
-      if(error)throw error;
-      adminsCache=data||[];
-    }catch(e){adminsCache=[];$("adminsBox").innerHTML=emptyHtml("فهرست مدیران خوانده نشد: "+(e.message||e));return;}
+      let r=await sb.from("market_admins").select("email,role,created_at").order("role").order("email");
+      if(r.error)r=await sb.from("market_admins").select("email,created_at").order("email");
+      if(r.error)throw r.error;
+      adminsCache=(r.data||[]).map(a=>({email:a.email,created_at:a.created_at,
+        role:a.role||(String(a.email).toLowerCase()===MAIN_ADMIN_EMAIL?"main":"manager")}));
+    }catch(e){adminsCache=[];const b=$("adminsBox");if(b)b.innerHTML=emptyHtml("فهرست مدیران خوانده نشد: "+(e.message||e));return;}
   }
   const box=$("adminsBox");if(!box)return;
   if(adminsCache===null){box.innerHTML=emptyHtml("اتصال به Supabase برقرار نیست.");return;}
-  box.innerHTML=adminsCache.length?'<div class="gridCards">'+adminsCache.map(a=>
-    '<div class="shopCard"><div class="shopTop"><div class="shopImg">👤</div><div style="flex:1;min-width:0"><h5 style="word-break:break-all">'+esc(a.email)+"</h5>"+
-    '<span class="badge green">فعال</span> <span class="badge soft">مدیر</span>'+
-    '<div class="meta">دسترسی: همه بخش‌ها'+(a.created_at?"<br>از "+esc(String(a.created_at).slice(0,10)):"")+"</div></div></div>"+
-    '<div class="cardBtns">'+(a.email===userEmail?'<span class="chip">شما</span>':
-      '<button class="btn danger small" onclick="delAdmin(\''+esc(a.email).replace(/'/g,"\\'")+'\')">حذف مدیر</button>')+"</div></div>").join("")+"</div>"
+  box.innerHTML=adminsCache.length?'<div class="gridCards">'+adminsCache.map(a=>{
+    const main=a.role==="main";
+    return '<div class="shopCard"><div class="shopTop"><div class="shopImg">'+icon("users",22)+'</div><div style="flex:1;min-width:0"><h5 style="word-break:break-all">'+esc(a.email)+"</h5>"+
+    '<span class="badge green">فعال</span> <span class="badge soft">'+(main?"مدیر اصلی":"مدیر")+"</span>"+
+    '<div class="meta">'+(main?"ویرایش اطلاعات + افزودن و حذف مدیر":"فقط ویرایش اطلاعات — بدون افزودن مدیر")+(a.created_at?"<br>از "+esc(String(a.created_at).slice(0,10)):"")+"</div></div></div>"+
+    '<div class="cardBtns">'+(String(a.email).toLowerCase()===String(userEmail).toLowerCase()?'<span class="chip">شما</span>':"")+
+    (isMainAdmin&&!main?'<button class="btn danger small" onclick="delAdmin(\''+esc(a.email).replace(/'/g,"\\'")+'\')">حذف مدیر</button>':"")+
+    "</div></div>";}).join("")+"</div>"
     :emptyHtml("مدیری پیدا نشد.");
 }
 function addAdmin(){
-  if(!guard())return;
+  if(!guardMain())return;
   openModal("افزودن مدیر",
     '<label>ایمیل مدیر تازه</label><input name="email" type="email" required>'+
-    '<div class="meta">این ایمیل باید در Supabase Auth حساب داشته باشد (با رمز). بعد از افزودن، با ورود می‌تواند ویرایش کند.</div>',
+    '<div class="meta">مدیر تازه فقط اطلاعات برنامه را ویرایش می‌کند و نمی‌تواند مدیر دیگری اضافه کند. بعد از افزودن، خودش از «ورود مدیران» با همین ایمیل ثبت‌نام و رمز خودش را می‌سازد، یا لینک تعیین رمز به ایمیلش می‌رود.</div>',
     async fd=>{
       const email=fd.get("email").trim().toLowerCase();
-      if(!email.includes("@"))return mErr("ایمیل درست نیست.");
-      const{error}=await sb.from("market_admins").insert({email:email});
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return mErr("ایمیل درست نیست.");
+      if(email===MAIN_ADMIN_EMAIL)return mErr("این ایمیل مدیر اصلی است.");
+      const{error}=await sb.from("market_admins").insert({email:email,role:"manager"});
       if(error)return mErr("افزودن ناموفق: "+error.message);
       adminsCache=null;logActivity("افزودن مدیر "+email);save();
-      renderUsers();toast("مدیر افزوده شد.");
-    });
+      renderUsers();toast("مدیر افزوده شد؛ حالا با همان ایمیل ثبت‌نام و رمز بسازد.");
+      return true;
+    },{submitLabel:"افزودن مدیر"});
 }
 function delAdmin(email){
-  if(!guard())return;
+  if(!guardMain())return;
+  if(String(email).toLowerCase()===MAIN_ADMIN_EMAIL){toast("مدیر اصلی حذف نمی‌شود.",true);return;}
   confirmModal("مدیر "+email+" حذف شود؟ دیگر نمی‌تواند ویرایش کند.",async()=>{
-    const{error}=await sb.from("market_admins").delete().eq("email",email);
+    const{error}=await sb.from("market_admins").delete().eq("email",email).neq("role","main");
     if(error){toast("حذف ناموفق: "+error.message,true);return;}
     adminsCache=null;logActivity("حذف مدیر "+email);save();
     renderUsers();toast("مدیر حذف شد.");
