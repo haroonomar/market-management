@@ -22,7 +22,8 @@ body[data-theme="dark"]{--bg:#0B0F14;--sidebar:#111820;--surface:#17212B;--surfa
 body[data-theme="light"]{--bg:#F4F1EA;--sidebar:#FFFFFF;--surface:#FFFFFF;--surface2:#EFE9DC;--text:#1E2732;--dim:#5C6B7A;--border:#DDD3BE;--accent:#A97F35;--accent2:#C6A15B}
 body[data-theme="blue"]{--bg:#081426;--sidebar:#0C1E3A;--surface:#10294D;--surface2:#17355F;--text:#EDF3FC;--dim:#9DB4D4;--border:#24497C;--accent:#3E8BFD;--accent2:#7AB3FF}
 *{box-sizing:border-box}
-body{margin:0;font-family:Vazirmatn,Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text)}
+html{height:auto;overflow-x:hidden;overflow-y:auto;scroll-behavior:auto;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;height:auto;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;font-family:Vazirmatn,Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text)}
 button{font-family:inherit;cursor:pointer}
 a{color:var(--accent2)}
 aside{width:256px;background:var(--sidebar);border-left:1px solid var(--border);position:fixed;top:0;bottom:0;right:0;z-index:50;display:flex;flex-direction:column;transition:width .25s,transform .25s;overflow:hidden}
@@ -42,8 +43,10 @@ nav button.active{background:var(--surface2);color:var(--accent2);box-shadow:ins
 .sideFoot .who{color:var(--dim);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sideFoot button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:var(--text);padding:8px 4px;font-size:14px;text-align:right;white-space:nowrap}
 .sideFoot button:hover{color:var(--accent2)}
-#scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:45}
-main{margin-right:256px;transition:margin .25s;min-height:100vh}
+#scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:45;pointer-events:none}
+#scrim.show{display:block;pointer-events:auto}
+main{margin-right:256px;transition:margin .25s;min-height:100vh;height:auto;overflow:visible;touch-action:pan-y}
+.content{height:auto;overflow:visible;touch-action:pan-y}
 body.sideCollapsed main{margin-right:76px}
 header{position:sticky;top:0;z-index:40;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--border);padding:10px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 header h2{margin:0;font-size:19px}
@@ -395,7 +398,7 @@ function openModal(title,bodyHtml,onSubmit,opts){
   if(opts.onOpen)opts.onOpen();
 }
 function mErr(msg){const e=$("mErr");if(e)e.textContent=msg;return false;}
-function closeModal(){$("modalBg").style.display="none";}
+function closeModal(){$("modalBg").style.display="none";if(typeof unlockScroll==="function")unlockScroll();}
 function confirmModal(msg,onYes){
   openModal("تأیید",'<p style="line-height:2">'+esc(msg)+"</p>",()=>{onYes();},{submitLabel:"بله، انجام شود",cancelLabel:"انصراف"});
 }
@@ -514,8 +517,9 @@ function stepMonth(d){
   $("selMonth").value=period.m;$("selYear").value=period.y;
   syncHeader();renderAll();
 }
-function openDrawer(){$("sidebar").classList.add("open");$("scrim").style.display="block";}
-function closeDrawer(){$("sidebar").classList.remove("open");$("scrim").style.display="none";}
+function openDrawer(){$("sidebar").classList.add("open");$("scrim").classList.add("show");}
+function closeDrawer(){$("sidebar").classList.remove("open");$("scrim").classList.remove("show");$("scrim").style.display="";}
+function unlockScroll(){document.documentElement.style.overflowY="auto";document.body.style.overflowY="auto";document.body.style.position="";document.body.style.height="auto";}
 function syncHeader(){
   const sec=SECTIONS.find(s=>s[0]===curSec);
   $("secTitle").textContent=sec?sec[1]:"";
@@ -526,6 +530,7 @@ function showSec(id){
   curSec=id;
   document.querySelectorAll("section").forEach(s=>s.classList.toggle("active",s.id==="sec-"+id));
   document.querySelectorAll("#nav button,#bottomNav button").forEach(b=>b.classList.toggle("active",b.dataset.sec===id));
+  closeDrawer();unlockScroll();
   syncHeader();renderAll();window.scrollTo(0,0);
 }
 function applyTheme(){
@@ -1551,6 +1556,8 @@ $("installBtn").onclick=async()=>{
 if("serviceWorker" in navigator){
   window.addEventListener("load",()=>{navigator.serviceWorker.register("./sw.js").catch(()=>{});});
 }
+window.addEventListener("resize",()=>{if(window.innerWidth>860)closeDrawer();unlockScroll();});
+unlockScroll();
 init();
 </script>
 </body>
