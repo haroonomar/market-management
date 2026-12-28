@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مدیریت مارکت</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0B0F14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="مدیریت مارکت">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#0B0F14;--side:#111820;--card:#17212B;--gold:#C6A15B;--text:#F2EDE3;--muted:#9AA7B4;--border:#26313D;--input:#0E151D;--green:#2ECC71;--yellow:#F1C40F;--red:#E74C3C;--gray:#7F8C8D}
+body[data-theme=light]{--bg:#F4F1EA;--side:#FFFFFF;--card:#FFFFFF;--gold:#A9823F;--text:#1C2733;--muted:#5D6B78;--border:#DDD5C4;--input:#FBF9F4}
+body[data-theme=blue]{--bg:#071426;--side:#0A1E38;--card:#10294A;--gold:#5BA8C6;--text:#EAF4FA;--muted:#9DB8CC;--border:#1D3E63;--input:#0A1E38}
+*{box-sizing:border-box}body{margin:0;font-family:Vazirmatn,Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text)}
+a{color:var(--gold)}button{font-family:inherit;cursor:pointer}
+.layout{display:flex;min-height:100vh}
+aside{width:240px;background:var(--side);border-left:1px solid var(--border);padding:18px 14px;position:fixed;top:0;bottom:0;right:0;overflow:auto;z-index:40;transition:transform .25s}
+.brand{text-align:center;margin-bottom:18px}.brand img{width:72px;height:72px;object-fit:cover;border-radius:16px;border:2px solid var(--gold)}
+.brand h1{font-size:19px;color:var(--gold);margin:8px 0 2px}.brand small{color:var(--muted)}
+nav button{display:block;width:100%;text-align:right;background:none;border:0;color:var(--text);padding:11px 12px;border-radius:10px;font-size:15px;margin:2px 0}
+nav button:hover,nav button.active{background:var(--card);color:var(--gold)}
+main{flex:1;margin-right:240px;padding:18px;max-width:1280px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--side);border:1px solid var(--border);border-radius:14px;padding:12px 16px;margin-bottom:16px}
+header .grp{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input,textarea{background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:9px 10px;font-family:inherit;font-size:14px}
+.btn{background:var(--gold);color:#14100A;border:0;border-radius:10px;padding:9px 16px;font-weight:700;font-size:14px}
+.btn.ghost{background:var(--card);color:var(--text);border:1px solid var(--border)}
+.btn.danger{background:var(--red);color:#fff}.btn.small{padding:5px 10px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--border);border-top:3px solid var(--gold);border-radius:14px;padding:14px}
+.stat b{font-size:19px;display:block;margin-top:6px}.stat span{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px 8px;border-bottom:1px solid var(--border);text-align:right;vertical-align:top}
+th{color:var(--gold)}.tblwrap{overflow-x:auto}
+.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12px;color:#111;font-weight:700}
+.bar{height:9px;background:var(--input);border-radius:6px;overflow:hidden;min-width:90px}.bar i{display:block;height:100%}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+section{display:none}section.active{display:block}
+h2{color:var(--gold);margin:4px 0 14px}
+body:not(.is-admin) .admin-only{display:none!important}
+#setupBanner{display:none;background:#3A2A10;border:1px solid var(--gold);color:#FFE9BC;border-radius:12px;padding:14px;margin-bottom:16px}
+body[data-theme=light] #setupBanner{background:#FFF3D6;color:#5A4300}
+.modalBg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
+.modal{background:var(--side);border:1px solid var(--border);border-radius:16px;padding:20px;width:100%;max-width:520px}
+.modal label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}
+.modal input,.modal select,.modal textarea{width:100%}
+.modal .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal img.prev{max-width:160px;border-radius:10px;margin-top:8px}
+.chk{display:flex;gap:8px;align-items:center}.chk input{width:auto}
+#setForm label{display:block;margin:12px 0 4px;font-size:13px;color:var(--muted)}
+#setForm input,#setForm select{width:100%}#setForm img.prev{max-width:160px;border-radius:10px;margin-top:8px}
+#saveStatus{font-size:13px;color:var(--muted)}
+.chart{display:flex;align-items:flex-end;gap:6px;height:170px;padding-top:10px}
+.chart .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+.chart .bars{display:flex;gap:2px;align-items:flex-end;height:130px}
+.chart .b{width:12px;border-radius:3px 3px 0 0}
+.hbar{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:13px}.hbar .bar{flex:1}
+.shopimg{width:54px;height:54px;object-fit:cover;border-radius:10px}
+#menuBtn{display:none}
+@media(max-width:820px){aside{transform:translateX(100%)}aside.open{transform:none;box-shadow:-8px 0 30px rgba(0,0,0,.5)}
+main{margin-right:0;padding:12px}#menuBtn{display:inline-block}.modal .row{grid-template-columns:1fr}}
+@media print{aside,header .grp .btn,#menuBtn{display:none}main{margin:0}section{display:none}section.active{display:block}}
+</style>
+</head>
+<body data-theme="dark">
+<div class="layout">
+<aside id="sidebar">
+  <div class="brand"><img id="brandLogo" alt="" style="display:none"><h1 id="brandName">مارکت</h1><small>سیستم مدیریت مارکت</small></div>
+  <nav id="nav"></nav>
+</aside>
+<main>
+  <header>
+    <div class="grp">
+      <button class="btn ghost" id="menuBtn">☰</button>
+      <b id="headName">مارکت</b>
+      <label>سال <select id="selYear"></select></label>
+      <label>ماه <select id="selMonth"></select></label>
+      <span id="todayLbl" style="color:var(--muted);font-size:13px"></span>
+    </div>
+    <div class="grp">
+      <span id="saveStatus"></span>
+      <select id="selTheme"><option value="dark">تم تیره طلایی</option><option value="light">تم روشن</option><option value="blue">تم آبی</option></select>
+      <button class="btn ghost" id="installBtn">نصب برنامه</button>
+      <button class="btn" id="loginBtn">ورود مدیران</button>
+    </div>
+  </header>
+  <div id="setupBanner"></div>
+  <div id="sections"></div>
+</main>
+</div>
+<div class="modalBg" id="modalBg"><div class="modal" id="modalBox"></div></div>
+<script>
+"use strict";
+const SUPABASE_URL="https://fkaoqsaceuhyclmpfkcd.supabase.co";
+const SUPABASE_KEY="sb_publishable_23y6qm2w-PtAhGpJVA7D3w_Fyv5Qkwr";
+const MONTHS=["حمل","ثور","جوزا","سرطان","اسد","سنبله","میزان","عقرب","قوس","جدی","دلو","حوت"];
+const SHOP_STATUS=["کرایه‌ای","خالی","رزرو","ترمیم","غیرفعال"];
+const EXP_CATS=["برق","معاش","ترمیم","نظافت","امنیت","آب","مالیات","تعمیرات","سایر"];
+const INC_CATS=["پارکینگ","سایر"];
+const METHODS=["نقدی","بانکی","حواله","سایر"];
+const SETUP_SQL=`create table if not exists public.market_admins (email text primary key, created_at timestamptz not null default now());
+create table if not exists public.market_state (id int primary key, data jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now());
+alter table public.market_admins enable row level security;
+alter table public.market_state enable row level security;
+create or replace function public.is_market_admin() returns boolean language sql security definer stable set search_path=public as $$ select exists(select 1 from public.market_admins where email=(auth.jwt()->>'email')); $$;
+grant select on public.market_state to anon, authenticated;
+grant insert, update, delete on public.market_state to authenticated;
+grant select, insert, update, delete on public.market_admins to authenticated;
+grant execute on function public.is_market_admin() to anon, authenticated;
+drop policy if exists "market_state_select_all" on public.market_state;
+create policy "market_state_select_all" on public.market_state for select to anon, authenticated using (true);
+drop policy if exists "market_state_insert_admin" on public.market_state;
+create policy "market_state_insert_admin" on public.market_state for insert to authenticated with check (public.is_market_admin());
+drop policy if exists "market_state_update_admin" on public.market_state;
+create policy "market_state_update_admin" on public.market_state for update to authenticated using (public.is_market_admin()) with check (public.is_market_admin());
+drop policy if exists "market_state_delete_admin" on public.market_state;
+create policy "market_state_delete_admin" on public.market_state for delete to authenticated using (public.is_market_admin());
+drop policy if exists "market_admins_select_self_or_admin" on public.market_admins;
+create policy "market_admins_select_self_or_admin" on public.market_admins for select to authenticated using (email=(auth.jwt()->>'email') or public.is_market_admin());
+drop policy if exists "market_admins_insert_admin" on public.market_admins;
+create policy "market_admins_insert_admin" on public.market_admins for insert to authenticated with check (public.is_market_admin());
+drop policy if exists "market_admins_update_admin" on public.market_admins;
+create policy "market_admins_update_admin" on public.market_admins for update to authenticated using (public.is_market_admin()) with check (public.is_market_admin());
+drop policy if exists "market_admins_delete_admin" on public.market_admins;
+create policy "market_admins_delete_admin" on public.market_admins for delete to authenticated using (public.is_market_admin());
+insert into public.market_admins(email) values('haroonzub4ir@gmail.com') on conflict(email) do nothing;
+insert into public.market_state(id,data) values(1,'{"settings":{"marketName":"مارکت","logo":"","electricityRate":3,"theme":"dark"},"shops":[],"rentBills":[],"electricityBills":[],"incomes":[],"expenses":[],"debts":[]}'::jsonb) on conflict(id) do nothing;`;
+//PURE_START
+function emptyState(){return{settings:{marketName:"مارکت",logo:"",electricityRate:3,theme:"dark"},shops:[],rentBills:[],electricityBills:[],incomes:[],expenses:[],debts:[]};}
+function pkey(y,m){return y+"-"+String(m).padStart(2,"0");}
+function paidOf(b){return (b.payments||[]).reduce((s,p)=>s+(+p.amount||0),0);}
+function remainingOf(b){return Math.max(0,(+b.amount||0)-paidOf(b));}
+function rateForPeriod(shop,period){
+  let amt=+shop.rentAmount||0,best="";
+  (shop.rates||[]).forEach(r=>{if(r.from<=period&&r.from>=best){best=r.from;amt=+r.amount||0;}});
+  return amt;
+}
+function issueRentBills(state,period,makeId){
+  let created=0;
+  state.shops.forEach(sh=>{
+    if(sh.status!=="کرایه‌ای"||!sh.hasRent)return;
+    if(state.rentBills.some(b=>b.shopId===sh.id&&b.period===period))return;
+    state.rentBills.push({id:makeId(),shopId:sh.id,period:period,amount:rateForPeriod(sh,period),payments:[]});
+    created++;
+  });
+  return created;
+}
+function elecAmount(prev,cur,rate){
+  if(+cur<+prev)return null;
+  return Math.round((+cur-+prev)*(+rate||0));
+}
+function addPayment(bill,payment){
+  if(+payment.amount<=0)return"مبلغ پرداخت باید بیشتر از صفر باشد";
+  if(+payment.amount>remainingOf(bill))return"مبلغ پرداخت از باقی‌مانده بیشتر است";
+  bill.payments.push(payment);return null;
+}
+function gregorianToJalali(gy,gm,gd){
+  const gdm=[0,31,59,90,120,151,181,212,243,273,304,334];
+  let jy=(gy<=1600)?0:979; gy-=(gy<=1600)?621:1600;
+  const gy2=(gm>2)?(gy+1):gy;
+  let days=(365*gy)+(Math.floor((gy2+3)/4))-(Math.floor((gy2+99)/100))+(Math.floor((gy2+399)/400))-80+gd+gdm[gm-1];
+  jy+=33*Math.floor(days/12053); days%=12053;
+  jy+=4*Math.floor(days/1461); days%=1461;
+  if(days>365){jy+=Math.floor((days-1)/365);days=(days-1)%365;}
+  let jm,jd;
+  if(days<186){jm=1+Math.floor(days/31);jd=1+(days%31);}
+  else{jm=7+Math.floor((days-186)/30);jd=1+((days-186)%30);}
+  return[jy,jm,jd];
+}
+//PURE_END
+let S=emptyState(), sb=null, isAdmin=false, userEmail="", dbReady=false, saveTimer=null;
+const now=new Date(), todayJ=gregorianToJalali(now.getFullYear(),now.getMonth()+1,now.getDate());
+let period={y:todayJ[0],m:todayJ[1]};
+let filters={shopQ:"",floor:"",type:"",status:"",pay:"",expQ:"",expCat:"",expMonth:""};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const fmt=n=>Math.round(+n||0).toLocaleString("fa-IR");
+const money=n=>fmt(n)+" افغانی";
+const pk=()=>pkey(period.y,period.m);
+const periodLabel=p=>{const[a,b]=p.split("-");return MONTHS[+b-1]+" "+a;};
+const shopById=id=>S.shops.find(s=>s.id===id);
+const shopLabel=sh=>sh?("منزل "+esc(sh.floor)+" — دوکان "+esc(sh.number)+(sh.name?" ("+esc(sh.name)+")":"")):"—";
+function guard(){if(!isAdmin){alert("فقط مدیران می‌توانند ویرایش کنند.");return false;}return true;}
+function statusBadge(b){
+  const paid=paidOf(b),rem=remainingOf(b);
+  if(+b.amount===0)return'<span class="badge" style="background:var(--gray)">بدون مبلغ</span>';
+  if(rem===0)return'<span class="badge" style="background:var(--green)">پرداخت کامل</span>';
+  if(paid>0)return'<span class="badge" style="background:var(--yellow)">پرداخت جزئی</span>';
+  return'<span class="badge" style="background:var(--red);color:#fff">پرداخت نشده</span>';
+}
+function progress(b){
+  const pct=b.amount?Math.min(100,Math.round(paidOf(b)/b.amount*100)):0;
+  const col=pct===100?"var(--green)":pct>0?"var(--yellow)":"var(--red)";
+  return '<div class="bar"><i style="width:'+pct+'%;background:'+col+'"></i></div><small>'+fmt(pct)+'٪</small>';
+}
+function paymentsHtml(b){
+  if(!b.payments||!b.payments.length)return"<small>—</small>";
+  return b.payments.map(p=>"<div><small>"+esc(p.date)+" — "+money(p.amount)+" ("+esc(p.method||"")+")</small></div>").join("");
+}
+const SECTIONS=[["dashboard","داشبورد"],["shops","مدیریت دوکان‌ها"],["rent","کرایه دوکان‌ها"],["electricity","مصرف برق"],["incomes","درآمدها"],["expenses","مصارف"],["debts","بدهی‌ها"],["monthly","گزارش ماهانه"],["annual","گزارش سالانه"],["users","مدیریت کاربران"],["settings","تنظیمات سیستم"]];
+let curSec="dashboard";
+function buildShell(){
+  $("nav").innerHTML=SECTIONS.map(([id,t])=>'<button data-sec="'+id+'" class="'+(id===curSec?"active":"")+'">'+t+"</button>").join("");
+  $("sections").innerHTML=SECTIONS.map(([id])=>'<section id="sec-'+id+'" class="'+(id===curSec?"active":"")+'"></section>').join("");
+  document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{showSec(b.dataset.sec);$("sidebar").classList.remove("open");});
+  const ySel=$("selYear");ySel.innerHTML="";
+  for(let y=todayJ[0]-3;y<=todayJ[0]+2;y++)ySel.innerHTML+='<option value="'+y+'">'+y+"</option>";
+  ySel.value=period.y;
+  $("selMonth").innerHTML=MONTHS.map((m,i)=>'<option value="'+(i+1)+'">'+m+"</option>").join("");
+  $("selMonth").value=period.m;
+  $("todayLbl").textContent="امروز: "+todayJ[2]+" "+MONTHS[todayJ[1]-1]+" "+todayJ[0];
+  ySel.onchange=()=>{period.y=+ySel.value;renderAll();};
+  $("selMonth").onchange=e=>{period.m=+e.target.value;renderAll();};
+  $("selTheme").onchange=e=>{document.body.dataset.theme=e.target.value;if(isAdmin){S.settings.theme=e.target.value;save();}};
+  $("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
+  $("loginBtn").onclick=loginFlow;
+}
+function showSec(id){curSec=id;document.querySelectorAll("section").forEach(s=>s.classList.toggle("active",s.id==="sec-"+id));
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.sec===id));renderAll();}
+function applyBrand(){
+  $("brandName").textContent=S.settings.marketName||"مارکت";
+  $("headName").textContent=S.settings.marketName||"مارکت";
+  document.title="مدیریت "+(S.settings.marketName||"مارکت");
+  const img=$("brandLogo");
+  if(S.settings.logo){img.src=S.settings.logo;img.style.display="";}else img.style.display="none";
+  document.body.dataset.theme=S.settings.theme||"dark";$("selTheme").value=S.settings.theme||"dark";
+}
+function showSetup(msg){
+  const b=$("setupBanner");b.style.display="block";
+  b.innerHTML="<b>راه‌اندازی دیتابیس لازم است.</b> "+esc(msg||"جدول‌های دیتابیس هنوز ساخته نشده‌اند؛ برنامه فعلاً فقط‌خواندنی با داده خالی باز شده است.")+
+  '<div style="margin-top:10px"><button class="btn small" id="copySqlBtn">کپی SQL راه‌اندازی</button></div>'+
+  "<small>این SQL را در Supabase ← SQL Editor اجرا کنید، بعد صفحه را تازه کنید.</small>";
+  $("copySqlBtn").onclick=async()=>{try{await navigator.clipboard.writeText(SETUP_SQL);alert("SQL کپی شد.");}
+    catch(e){prompt("SQL را کپی کنید:",SETUP_SQL);}};
+}
+async function init(){
+  buildShell();applyBrand();renderAll();
+  if(!window.supabase){showSetup("کتابخانه Supabase از CDN لود نشد؛ اتصال اینترنت را بررسی کنید.");return;}
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  try{
+    const{data,error}=await sb.from("market_state").select("data").eq("id",1).maybeSingle();
+    if(error)throw error;
+    if(data&&data.data&&typeof data.data==="object"){
+      S=Object.assign(emptyState(),data.data);
+      S.settings=Object.assign(emptyState().settings,data.data.settings||{});
+      ["shops","rentBills","electricityBills","incomes","expenses","debts"].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[];});
+      dbReady=true;
+    }else{showSetup("ردیف اولیه داده پیدا نشد.");}
+  }catch(e){showSetup("خطای خواندن دیتابیس: "+(e.message||e));}
+  applyBrand();renderAll();
+  try{
+    const{data}=await sb.auth.getSession();
+    if(data.session)await checkAdmin(data.session.user.email,false);
+  }catch(e){}
+}
+async function checkAdmin(email,announce){
+  userEmail=email||"";
+  try{
+    const{data,error}=await sb.from("market_admins").select("email").eq("email",email).maybeSingle();
+    if(error)throw error;
+    isAdmin=!!data;
+  }catch(e){isAdmin=false;}
+  document.body.classList.toggle("is-admin",isAdmin);
+  $("loginBtn").textContent=isAdmin?("خروج ("+userEmail+")"):(userEmail?"خروج":"ورود مدیران");
+  if(announce&&!isAdmin)alert("شما مدیر نیستید. فقط مشاهده می‌توانید بکنید.");
+  if(announce&&isAdmin)alert("خوش آمدید؛ حالت ویرایش فعال شد.");
+  renderAll();
+}
+function loginFlow(){
+  if(userEmail){sb.auth.signOut();userEmail="";isAdmin=false;document.body.classList.remove("is-admin");$("loginBtn").textContent="ورود مدیران";renderAll();return;}
+  if(!sb){alert("اتصال به Supabase برقرار نیست.");return;}
+  openModal("ورود مدیران",
+    '<label>ایمیل</label><input name="email" type="email" required>'+
+    '<label>رمز عبور</label><input name="password" type="password" required>',
+    async fd=>{
+      const{data,error}=await sb.auth.signInWithPassword({email:fd.get("email").trim(),password:fd.get("password")});
+      if(error){alert("ورود ناموفق: "+error.message);return false;}
+      await checkAdmin(data.user.email,true);return true;
+    });
+}
+function save(){
+  if(!isAdmin){$("saveStatus").textContent="فقط‌خواندنی";return;}
+  if(!sb||!dbReady){$("saveStatus").textContent="دیتابیس آماده نیست؛ داده محلی حفظ شد";return;}
+  $("saveStatus").textContent="در حال ذخیره…";
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{
+    try{
+      const{error}=await sb.from("market_state").upsert({id:1,data:S,updated_at:new Date().toISOString()});
+      if(error)throw error;
+      $("saveStatus").textContent="ذخیره شد ✓";
+    }catch(e){$("saveStatus").textContent="خطای ذخیره: "+(e.message||e)+" (داده محلی از بین نرفته است)";}
+  },800);
+}
+let modalSubmit=null, modalImage="";
+function openModal(title,bodyHtml,onSubmit,initialImage){
+  modalImage=initialImage||"";
+  $("modalBox").innerHTML="<h2>"+esc(title)+'</h2><form id="mForm">'+bodyHtml+
+    '<div style="display:flex;gap:8px;margin-top:18px"><button class="btn" type="submit">ثبت</button>'+
+    '<button class="btn ghost" type="button" id="mCancel">لغو</button></div></form>';
+  $("modalBg").style.display="flex";modalSubmit=onSubmit;
+  $("mCancel").onclick=closeModal;
+  const fi=$("mImg");
+  if(fi)fi.onchange=async()=>{if(fi.files[0]){modalImage=await compressImage(fi.files[0]);
+    const p=$("mImgPrev");if(p){p.src=modalImage;p.style.display="";}}};
+  const del=$("mImgDel");if(del)del.onclick=()=>{modalImage="";const p=$("mImgPrev");if(p)p.style.display="none";};
+  $("mForm").onsubmit=async e=>{e.preventDefault();
+    const r=await modalSubmit(new FormData(e.target));
+    if(r!==false)closeModal();};
+}
+function closeModal(){$("modalBg").style.display="none";}
+$("modalBg").addEventListener("click",e=>{if(e.target.id==="modalBg")closeModal();});
+function imgField(label){
+  return "<label>"+label+'</label><input type="file" id="mImg" accept="image/*">'+
+  '<img class="prev" id="mImgPrev" '+(modalImage?'src="'+modalImage+'"':'style="display:none"')+'>'+
+  (modalImage?'<div><button type="button" class="btn ghost small" id="mImgDel">حذف عکس</button></div>':"");
+}
+function compressImage(file){
+  return new Promise((res,rej)=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{const scale=Math.min(1,700/Math.max(img.width,img.height));
+      const c=document.createElement("canvas");
+      c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);res(c.toDataURL("image/jpeg",0.82));};
+    img.onerror=rej;img.src=url;
+  });
+}
+const intVal=(fd,k)=>Math.max(0,Math.floor(+fd.get(k)||0));
+function dateInputs(prefix,dateStr){
+  const p=(dateStr||pkey(todayJ[0],todayJ[1])+"-"+String(todayJ[2]).padStart(2,"0")).split("-");
+  return '<div class="row"><div><label>سال</label><input name="'+prefix+'Y" type="number" value="'+esc(p[0])+'" required></div>'+
+  '<div><label>ماه (۱ تا ۱۲)</label><input name="'+prefix+'M" type="number" min="1" max="12" value="'+(+p[1])+'" required></div></div>'+
+  '<label>روز</label><input name="'+prefix+'D" type="number" min="1" max="31" value="'+(+p[2])+'" required>';
+}
+function readDate(fd,prefix){
+  const y=+fd.get(prefix+"Y"),m=+fd.get(prefix+"M"),d=+fd.get(prefix+"D");
+  if(!y||m<1||m>12||d<1||d>31)return null;
+  return y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+}
+function payModal(bill,label){
+  if(!guard())return;
+  openModal("ثبت پرداخت — "+label,
+    dateInputs("d")+'<label>مبلغ (افغانی)</label><input name="amount" type="number" min="1" step="1" required>'+
+    '<label>روش پرداخت</label><select name="method">'+METHODS.map(m=>"<option>"+m+"</option>").join("")+"</select>"+
+    "<p><small>باقی‌مانده: "+money(remainingOf(bill))+"</small></p>",
+    fd=>{const date=readDate(fd,"d");if(!date){alert("تاریخ درست نیست.");return false;}
+      const err=addPayment(bill,{id:uid(),date:date,amount:intVal(fd,"amount"),method:fd.get("method")});
+      if(err){alert(err);return false;}
+      save();renderAll();});
+}
+function confirmDel(msg,fn){if(!guard())return;if(confirm(msg)){fn();save();renderAll();}}
+function periodStats(p){
+  const rb=S.rentBills.filter(b=>b.period===p), eb=S.electricityBills.filter(b=>b.period===p);
+  const sum=(arr,f)=>arr.reduce((s,x)=>s+f(x),0);
+  const rentExp=sum(rb,b=>+b.amount||0), rentPaid=sum(rb,paidOf);
+  const elecExp=sum(eb,b=>+b.amount||0), elecPaid=sum(eb,paidOf);
+  const otherInc=sum(S.incomes.filter(i=>i.date.startsWith(p)),i=>+i.amount||0);
+  const exp=sum(S.expenses.filter(i=>i.date.startsWith(p)),i=>+i.amount||0);
+  let debtPaid=0;S.debts.forEach(d=>(d.payments||[]).forEach(x=>{if(x.date.startsWith(p))debtPaid+=+x.amount||0;}));
+  const claims=sum(S.rentBills,remainingOf)+sum(S.electricityBills,remainingOf);
+  const totalInc=rentPaid+elecPaid+otherInc;
+  return{rentExp,rentPaid,rentRem:rentExp-rentPaid,elecExp,elecPaid,elecRem:elecExp-elecPaid,otherInc,exp,debtPaid,claims,totalInc,net:totalInc-exp-debtPaid};
+}
+function renderDashboard(){
+  const st=periodStats(pk());
+  const cards=[["کرایه مورد انتظار",st.rentExp],["کرایه وصول‌شده",st.rentPaid],["باقی کرایه",st.rentRem],
+  ["برق مورد انتظار",st.elecExp],["برق وصول‌شده",st.elecPaid],["باقی برق",st.elecRem],
+  ["درآمد سایر",st.otherInc],["مصارف",st.exp],["پرداخت بدهی",st.debtPaid],["مطالبات (کل باقی)",st.claims],
+  ["درآمد کل",st.totalInc],["جریان نقدی خالص",st.net]];
+  let max=1;const months=[];
+  for(let m=1;m<=12;m++){const s=periodStats(pkey(period.y,m));months.push(s);max=Math.max(max,s.totalInc,s.exp);}
+  const chart=months.map((s,i)=>'<div class="col"><div class="bars">'+
+    '<div class="b" title="درآمد '+esc(money(s.totalInc))+'" style="height:'+Math.round(s.totalInc/max*130)+'px;background:var(--green)"></div>'+
+    '<div class="b" title="مصارف '+esc(money(s.exp))+'" style="height:'+Math.round(s.exp/max*130)+'px;background:var(--red)"></div></div>'+MONTHS[i]+"</div>").join("");
+  const cats={};S.expenses.filter(e=>e.date.startsWith(pk())).forEach(e=>cats[e.category]=(cats[e.category]||0)+(+e.amount||0));
+  const cmax=Math.max(1,...Object.values(cats));
+  const catHtml=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>
+    '<div class="hbar"><span style="min-width:90px">'+esc(c)+'</span><div class="bar"><i style="width:'+Math.round(v/cmax*100)+'%;background:var(--gold)"></i></div><b>'+money(v)+"</b></div>").join("")||"<p>مصرفی در این ماه ثبت نشده است.</p>";
+  $("sec-dashboard").innerHTML="<h2>داشبورد — "+MONTHS[period.m-1]+" "+period.y+"</h2>"+
+    '<div class="cards">'+cards.map(([t,v])=>'<div class="stat"><span>'+t+"</span><b>"+money(v)+"</b></div>").join("")+"</div>"+
+    '<div class="card"><h3>درآمد (سبز) در برابر مصارف (سرخ) — سال '+period.y+'</h3><div class="chart">'+chart+"</div></div>"+
+    '<div class="card"><h3>دسته‌های مصارف این ماه</h3>'+catHtml+"</div>";
+}
+function renderShops(){
+  const floors=[...new Set(S.shops.map(s=>s.floor))], types=[...new Set(S.shops.map(s=>s.type).filter(Boolean))];
+  let list=S.shops.filter(sh=>{
+    if(filters.floor&&String(sh.floor)!==filters.floor)return false;
+    if(filters.type&&sh.type!==filters.type)return false;
+    if(filters.status&&sh.status!==filters.status)return false;
+    if(filters.shopQ&&!(sh.number+" "+sh.name+" "+sh.tenant+" "+sh.phone).includes(filters.shopQ))return false;
+    if(filters.pay){
+      const b=S.rentBills.find(x=>x.shopId===sh.id&&x.period===pk());
+      const st=!b?"none":remainingOf(b)===0?"paid":paidOf(b)>0?"partial":"unpaid";
+      if(st!==filters.pay)return false;
+    }
+    return true;
+  }).sort((a,b)=>(a.floor-b.floor)||String(a.number).localeCompare(String(b.number),"fa",{numeric:true}));
+  const rows=list.map(sh=>{
+    const b=S.rentBills.find(x=>x.shopId===sh.id&&x.period===pk());
+    return "<tr><td>"+(sh.image?'<img class="shopimg" src="'+sh.image+'">':"—")+"</td><td>"+esc(sh.floor)+"</td><td>"+esc(sh.number)+
+    "</td><td>"+esc(sh.name)+"</td><td>"+esc(sh.type)+"</td><td>"+esc(sh.tenant)+"<br><small>"+esc(sh.phone)+"</small></td><td>"+esc(sh.status)+
+    "</td><td>"+(sh.hasRent?money(rateForPeriod(sh,pk())):"ندارد")+"</td><td>"+(sh.hasElectricity?"دارد":"ندارد")+"</td><td>"+
+    (b?statusBadge(b):"<small>سند ندارد</small>")+'</td><td class="admin-only">'+
+    '<button class="btn ghost small" onclick="editShop(\''+sh.id+'\')">ویرایش</button> '+
+    '<button class="btn ghost small" onclick="rateModal(\''+sh.id+'\')">تغییر نرخ</button> '+
+    '<button class="btn danger small" onclick="delShop(\''+sh.id+'\')">حذف</button></td></tr>';
+  }).join("");
+  $("sec-shops").innerHTML="<h2>مدیریت دوکان‌ها</h2>"+
+    '<div class="toolbar"><input placeholder="جستجو…" value="'+esc(filters.shopQ)+'" oninput="filters.shopQ=this.value;renderShops()">'+
+    '<select onchange="filters.floor=this.value;renderShops()"><option value="">همه منزل‌ها</option>'+floors.map(f=>'<option '+(filters.floor==f?"selected":"")+' value="'+esc(f)+'">منزل '+esc(f)+"</option>").join("")+"</select>"+
+    '<select onchange="filters.type=this.value;renderShops()"><option value="">همه نوع‌ها</option>'+types.map(t=>'<option '+(filters.type===t?"selected":"")+">"+esc(t)+"</option>").join("")+"</select>"+
+    '<select onchange="filters.status=this.value;renderShops()"><option value="">همه وضعیت‌ها</option>'+SHOP_STATUS.map(t=>'<option '+(filters.status===t?"selected":"")+">"+t+"</option>").join("")+"</select>"+
+    '<select onchange="filters.pay=this.value;renderShops()"><option value="">وضعیت پرداخت کرایه</option>'+
+    [["paid","پرداخت کامل"],["partial","جزئی"],["unpaid","پرداخت نشده"],["none","سند ندارد"]].map(([v,t])=>'<option value="'+v+'" '+(filters.pay===v?"selected":"")+">"+t+"</option>").join("")+"</select>"+
+    '<span class="admin-only"><button class="btn" onclick="editShop()">+ دوکان جدید</button> '+
+    '<button class="btn ghost" onclick="bulkShops()">افزودن گروهی</button></span></div>'+
+    '<div class="card tblwrap"><table><tr><th>عکس</th><th>منزل</th><th>شماره</th><th>نام</th><th>نوع</th><th>کرایه‌نشین</th><th>وضعیت</th><th>کرایه ماهانه</th><th>برق</th><th>پرداخت این ماه</th><th class="admin-only">عملیات</th></tr>'+
+    (rows||'<tr><td colspan="11">دوکانی یافت نشد.</td></tr>')+"</table></div>";
+}
+function shopForm(sh){
+  sh=sh||{floor:1,number:"",name:"",type:"",tenant:"",phone:"",status:"خالی",hasRent:true,hasElectricity:true,rentAmount:0,rentStart:""};
+  return '<div class="row"><div><label>منزل</label><input name="floor" type="number" value="'+esc(sh.floor)+'" required></div>'+
+  '<div><label>شماره دوکان</label><input name="number" value="'+esc(sh.number)+'" required></div></div>'+
+  '<label>نام دوکان</label><input name="name" value="'+esc(sh.name)+'">'+
+  '<label>نوع</label><input name="type" value="'+esc(sh.type)+'" placeholder="مثلاً خوراکه، پوشاک…">'+
+  '<label>کرایه‌نشین</label><input name="tenant" value="'+esc(sh.tenant)+'">'+
+  '<label>شماره تماس</label><input name="phone" value="'+esc(sh.phone)+'">'+
+  '<label>وضعیت</label><select name="status">'+SHOP_STATUS.map(s=>'<option '+(sh.status===s?"selected":"")+">"+s+"</option>").join("")+"</select>"+
+  '<label class="chk"><input type="checkbox" name="hasRent" '+(sh.hasRent?"checked":"")+"> کرایه دارد</label>"+
+  '<label class="chk"><input type="checkbox" name="hasElectricity" '+(sh.hasElectricity?"checked":"")+"> برق دارد</label>"+
+  '<label>مبلغ کرایه ماهانه (افغانی)</label><input name="rentAmount" type="number" min="0" step="1" value="'+(+sh.rentAmount||0)+'">'+
+  '<label>تاریخ شروع کرایه (سال-ماه-روز شمسی)</label><input name="rentStart" value="'+esc(sh.rentStart||"")+'" placeholder="1404-01-01">'+
+  imgField("عکس دوکان");
+}
+function editShop(id){
+  if(!guard())return;
+  const sh=id?shopById(id):null;
+  modalImage=sh?sh.image||"":"";
+  openModal(sh?"ویرایش دوکان":"دوکان جدید",shopForm(sh),fd=>{
+    const floor=fd.get("floor"),number=fd.get("number").trim();
+    if(S.shops.some(x=>x.id!==id&&String(x.floor)===String(floor)&&String(x.number)===number)){
+      alert("شماره دوکان در این منزل تکراری است.");return false;}
+    const data={floor:+floor,number:number,name:fd.get("name").trim(),type:fd.get("type").trim(),
+      tenant:fd.get("tenant").trim(),phone:fd.get("phone").trim(),status:fd.get("status"),
+      hasRent:!!fd.get("hasRent"),hasElectricity:!!fd.get("hasElectricity"),
+      rentAmount:intVal(fd,"rentAmount"),rentStart:fd.get("rentStart").trim(),image:modalImage};
+    if(sh)Object.assign(sh,data);
+    else S.shops.push(Object.assign({id:uid(),rates:[]},data));
+    save();renderAll();
+  },modalImage);
+}
+function delShop(id){confirmDel("دوکان و اسناد کرایه/برق آن حذف شود؟",()=>{
+  S.shops=S.shops.filter(s=>s.id!==id);
+  S.rentBills=S.rentBills.filter(b=>b.shopId!==id);
+  S.electricityBills=S.electricityBills.filter(b=>b.shopId!==id);});}
+function bulkShops(){
+  if(!guard())return;
+  openModal("افزودن گروهی دوکان",
+    '<div class="row"><div><label>منزل</label><input name="floor" type="number" value="1" required></div>'+
+    '<div><label>نوع</label><input name="type"></div></div>'+
+    '<div class="row"><div><label>از شماره</label><input name="from" type="number" required></div>'+
+    '<div><label>تا شماره</label><input name="to" type="number" required></div></div>'+
+    '<label>کرایه ماهانه هر دوکان</label><input name="rentAmount" type="number" min="0" step="1" value="0">',
+    fd=>{
+      const floor=+fd.get("floor"),from=+fd.get("from"),to=+fd.get("to");
+      if(to<from||to-from>500){alert("بازه شماره درست نیست.");return false;}
+      let added=0,skipped=0;
+      for(let n=from;n<=to;n++){
+        if(S.shops.some(x=>+x.floor===floor&&String(x.number)===String(n))){skipped++;continue;}
+        S.shops.push({id:uid(),floor:floor,number:String(n),name:"",type:fd.get("type").trim(),tenant:"",phone:"",
+          status:"خالی",hasRent:true,hasElectricity:true,rentAmount:intVal(fd,"rentAmount"),rentStart:"",image:"",rates:[]});
+        added++;
+      }
+      alert(fmt(added)+" دوکان افزوده شد"+(skipped?"، "+fmt(skipped)+" تکراری رد شد":"")+".");
+      save();renderAll();
+    });
+}
+function rateModal(id){
+  if(!guard())return;
+  const sh=shopById(id);
+  const hist=(sh.rates||[]).slice().sort((a,b)=>a.from.localeCompare(b.from))
+    .map(r=>"<div><small>از "+esc(periodLabel(r.from))+": "+money(r.amount)+"</small></div>").join("");
+  openModal("تغییر نرخ کرایه — "+shopLabel(sh).replace(/<[^>]+>/g,""),
+    "<p><small>نرخ پایه: "+money(sh.rentAmount)+"</small></p>"+hist+
+    '<div class="row"><div><label>سال اثر</label><input name="y" type="number" value="'+period.y+'" required></div>'+
+    '<div><label>ماه اثر (۱ تا ۱۲)</label><input name="m" type="number" min="1" max="12" value="'+period.m+'" required></div></div>'+
+    '<label>مبلغ جدید (افغانی)</label><input name="amount" type="number" min="0" step="1" required>'+
+    "<p><small>نرخ جدید فقط از ماه اثر به بعد اعمال می‌شود و اسناد صادرشده ماه‌های قبل تغییر نمی‌کنند.</small></p>",
+    fd=>{
+      const from=pkey(+fd.get("y"),+fd.get("m"));
+      sh.rates=(sh.rates||[]).filter(r=>r.from!==from);
+      sh.rates.push({from:from,amount:intVal(fd,"amount")});
+      save();renderAll();
+    });
+}
+function billTable(bills,kind){
+  const rows=bills.map(b=>{
+    const sh=shopById(b.shopId);
+    const extra=kind==="elec"?"<td>"+fmt(b.prev)+"</td><td>"+fmt(b.current)+"</td><td>"+fmt(b.current-b.prev)+"</td><td>"+fmt(b.rate)+"</td>":"";
+    return "<tr><td>"+shopLabel(sh)+"</td>"+extra+"<td>"+money(b.amount)+"</td><td>"+money(paidOf(b))+"</td><td>"+money(remainingOf(b))+
+    "</td><td>"+progress(b)+"</td><td>"+statusBadge(b)+"</td><td>"+paymentsHtml(b)+'</td><td class="admin-only">'+
+    '<button class="btn small" onclick="payBill(\''+kind+"','"+b.id+'\')">پرداخت</button> '+
+    '<button class="btn danger small" onclick="delBill(\''+kind+"','"+b.id+'\')">حذف سند</button></td></tr>';
+  }).join("");
+  const head=kind==="elec"?"<th>قبلی</th><th>فعلی</th><th>مصرف</th><th>نرخ</th>":"";
+  return '<div class="card tblwrap"><table><tr><th>دوکان</th>'+head+"<th>مبلغ</th><th>پرداخت‌شده</th><th>باقی</th><th>پیشرفت</th><th>وضعیت</th><th>پرداخت‌ها</th><th class=\"admin-only\">عملیات</th></tr>"+
+    (rows||'<tr><td colspan="11">سندی برای این ماه نیست.</td></tr>')+"</table></div>";
+}
+function payBill(kind,id){
+  const b=(kind==="rent"?S.rentBills:S.electricityBills).find(x=>x.id===id);
+  if(b)payModal(b,shopLabel(shopById(b.shopId)).replace(/<[^>]+>/g,""));
+}
+function delBill(kind,id){confirmDel("این سند حذف شود؟",()=>{
+  if(kind==="rent")S.rentBills=S.rentBills.filter(b=>b.id!==id);
+  else S.electricityBills=S.electricityBills.filter(b=>b.id!==id);});}
+function renderRent(){
+  const bills=S.rentBills.filter(b=>b.period===pk());
+  const st=periodStats(pk());
+  $("sec-rent").innerHTML="<h2>کرایه دوکان‌ها — "+periodLabel(pk())+"</h2>"+
+    '<div class="toolbar"><span class="admin-only"><button class="btn" onclick="issueRent()">صدور کرایه این ماه</button></span>'+
+    "<span>مورد انتظار: <b>"+money(st.rentExp)+"</b> | وصول: <b>"+money(st.rentPaid)+"</b> | باقی: <b>"+money(st.rentRem)+"</b></span></div>"+
+    billTable(bills,"rent");
+}
+function issueRent(){
+  if(!guard())return;
+  const n=issueRentBills(S,pk(),uid);
+  alert(n?fmt(n)+" سند کرایه صادر شد.":"سند جدیدی لازم نبود (همه دوکان‌های کرایه‌ای سند دارند).");
+  save();renderAll();
+}
+function renderElectricity(){
+  const bills=S.electricityBills.filter(b=>b.period===pk());
+  const st=periodStats(pk());
+  $("sec-electricity").innerHTML="<h2>مصرف برق — "+periodLabel(pk())+"</h2>"+
+    '<div class="toolbar"><span class="admin-only"><button class="btn" onclick="newElecBill()">+ بل برق جدید</button></span>'+
+    "<span>مورد انتظار: <b>"+money(st.elecExp)+"</b> | وصول: <b>"+money(st.elecPaid)+"</b> | باقی: <b>"+money(st.elecRem)+"</b></span></div>"+
+    billTable(bills,"elec");
+}
+function newElecBill(){
+  if(!guard())return;
+  const shops=S.shops.filter(s=>s.hasElectricity);
+  if(!shops.length){alert("دوکانی با برق وجود ندارد.");return;}
+  openModal("بل برق — "+periodLabel(pk()),
+    '<label>دوکان</label><select name="shopId" id="elecShop">'+shops.map(s=>'<option value="'+s.id+'">'+shopLabel(s)+"</option>").join("")+"</select>"+
+    '<div class="row"><div><label>قرائت قبلی</label><input name="prev" type="number" min="0" step="1" required></div>'+
+    '<div><label>قرائت فعلی</label><input name="current" type="number" min="0" step="1" required></div></div>'+
+    '<label>نرخ هر کیلووات (افغانی)</label><input name="rate" type="number" min="0" step="1" value="'+(+S.settings.electricityRate||0)+'">',
+    fd=>{
+      const shopId=fd.get("shopId"),prev=+fd.get("prev"),cur=+fd.get("current"),rate=+fd.get("rate");
+      if(S.electricityBills.some(b=>b.shopId===shopId&&b.period===pk())){
+        alert("برای این دوکان در این ماه بل برق قبلاً ساخته شده است.");return false;}
+      const amount=elecAmount(prev,cur,rate);
+      if(amount===null){alert("قرائت فعلی نمی‌تواند کمتر از قرائت قبلی باشد.");return false;}
+      S.electricityBills.push({id:uid(),shopId:shopId,period:pk(),prev:prev,current:cur,rate:rate,amount:amount,payments:[]});
+      save();renderAll();
+    });
+  const sel=$("elecShop");
+  const fillPrev=()=>{const prevBills=S.electricityBills.filter(b=>b.shopId===sel.value).sort((a,b)=>b.period.localeCompare(a.period));
+    const inp=document.querySelector('[name=prev]');if(inp&&prevBills.length)inp.value=prevBills[0].current;};
+  sel.onchange=fillPrev;fillPrev();
+}
+function renderIncomes(){
+  const st=periodStats(pk());
+  const list=S.incomes.filter(i=>i.date.startsWith(pk())).sort((a,b)=>a.date.localeCompare(b.date));
+  const rows=list.map(i=>"<tr><td>"+esc(i.date)+"</td><td>"+esc(i.category)+"</td><td>"+money(i.amount)+"</td><td>"+esc(i.note)+
+    '</td><td class="admin-only"><button class="btn ghost small" onclick="editIncome(\''+i.id+'\')">ویرایش</button> '+
+    '<button class="btn danger small" onclick="delIncome(\''+i.id+'\')">حذف</button></td></tr>').join("");
+  $("sec-incomes").innerHTML="<h2>درآمدها — "+periodLabel(pk())+"</h2>"+
+    '<div class="cards"><div class="stat"><span>کرایه وصول‌شده (خودکار)</span><b>'+money(st.rentPaid)+"</b></div>"+
+    '<div class="stat"><span>برق وصول‌شده (خودکار)</span><b>'+money(st.elecPaid)+"</b></div>"+
+    '<div class="stat"><span>درآمد دستی (پارکینگ/سایر)</span><b>'+money(st.otherInc)+"</b></div>"+
+    '<div class="stat"><span>درآمد کل</span><b>'+money(st.totalInc)+"</b></div></div>"+
+    '<div class="toolbar"><span class="admin-only"><button class="btn" onclick="editIncome()">+ درآمد دستی</button></span>'+
+    "<small>کرایه و برق از پرداخت‌ها خودکار حساب می‌شوند و دوباره شمرده نمی‌شوند.</small></div>"+
+    '<div class="card tblwrap"><table><tr><th>تاریخ</th><th>دسته</th><th>مبلغ</th><th>توضیح</th><th class="admin-only">عملیات</th></tr>'+
+    (rows||'<tr><td colspan="5">درآمد دستی در این ماه نیست.</td></tr>')+"</table></div>";
+}
+function editIncome(id){
+  if(!guard())return;
+  const it=id?S.incomes.find(x=>x.id===id):null;
+  openModal(it?"ویرایش درآمد":"درآمد دستی جدید",
+    dateInputs("d",it?it.date:null)+
+    '<label>دسته</label><select name="category">'+INC_CATS.map(c=>'<option '+(it&&it.category===c?"selected":"")+">"+c+"</option>").join("")+"</select>"+
+    '<label>دسته سفارشی (اگر نوشتید، همین استفاده می‌شود)</label><input name="custom" value="'+esc(it&&!INC_CATS.includes(it.category)?it.category:"")+'">'+
+    '<label>مبلغ (افغانی)</label><input name="amount" type="number" min="1" step="1" value="'+(it?+it.amount:"")+'" required>'+
+    '<label>توضیح</label><input name="note" value="'+esc(it?it.note:"")+'">',
+    fd=>{const date=readDate(fd,"d");if(!date){alert("تاریخ درست نیست.");return false;}
+      const data={date:date,category:fd.get("custom").trim()||fd.get("category"),amount:intVal(fd,"amount"),note:fd.get("note").trim()};
+      if(it)Object.assign(it,data);else S.incomes.push(Object.assign({id:uid()},data));
+      save();renderAll();});
+}
+function delIncome(id){confirmDel("این درآمد حذف شود؟",()=>{S.incomes=S.incomes.filter(x=>x.id!==id);});}
+function renderExpenses(){
+  const cats=[...new Set([...EXP_CATS,...S.expenses.map(e=>e.category)])];
+  let list=S.expenses.filter(e=>{
+    if(filters.expCat&&e.category!==filters.expCat)return false;
+    if(filters.expMonth&&!e.date.startsWith(filters.expMonth))return false;
+    if(filters.expQ&&!(e.category+" "+e.note).includes(filters.expQ))return false;
+    return true;}).sort((a,b)=>b.date.localeCompare(a.date));
+  const total=list.reduce((s,e)=>s+(+e.amount||0),0);
+  const rows=list.map(e=>"<tr><td>"+esc(e.date)+"</td><td>"+esc(e.category)+"</td><td>"+money(e.amount)+"</td><td>"+esc(e.note)+
+    "</td><td>"+(e.image?'<img class="shopimg" src="'+e.image+'">':"—")+
+    '</td><td class="admin-only"><button class="btn ghost small" onclick="editExpense(\''+e.id+'\')">ویرایش</button> '+
+    '<button class="btn danger small" onclick="delExpense(\''+e.id+'\')">حذف</button></td></tr>').join("");
+  $("sec-expenses").innerHTML="<h2>مصارف</h2>"+
+    '<div class="toolbar"><input placeholder="جستجو…" value="'+esc(filters.expQ)+'" oninput="filters.expQ=this.value;renderExpenses()">'+
+    '<select onchange="filters.expCat=this.value;renderExpenses()"><option value="">همه دسته‌ها</option>'+
+    cats.map(c=>'<option '+(filters.expCat===c?"selected":"")+">"+esc(c)+"</option>").join("")+"</select>"+
+    '<input placeholder="ماه: 1404-01" value="'+esc(filters.expMonth)+'" onchange="filters.expMonth=this.value.trim();renderExpenses()">'+
+    '<span class="admin-only"><button class="btn" onclick="editExpense()">+ مصرف جدید</button></span>'+
+    "<span>جمع فیلتر: <b>"+money(total)+"</b></span></div>"+
+    '<div class="card tblwrap"><table><tr><th>تاریخ</th><th>دسته</th><th>مبلغ</th><th>توضیح</th><th>رسید</th><th class="admin-only">عملیات</th></tr>'+
+    (rows||'<tr><td colspan="6">مصرفی یافت نشد.</td></tr>')+"</table></div>";
+}
+function editExpense(id){
+  if(!guard())return;
+  const it=id?S.expenses.find(x=>x.id===id):null;
+  modalImage=it?it.image||"":"";
+  openModal(it?"ویرایش مصرف":"مصرف جدید",
+    dateInputs("d",it?it.date:null)+
+    '<label>دسته</label><select name="category">'+EXP_CATS.map(c=>'<option '+(it&&it.category===c?"selected":"")+">"+c+"</option>").join("")+"</select>"+
+    '<label>دسته سفارشی (اختیاری)</label><input name="custom" value="'+esc(it&&!EXP_CATS.includes(it.category)?it.category:"")+'">'+
+    '<label>مبلغ (افغانی)</label><input name="amount" type="number" min="1" step="1" value="'+(it?+it.amount:"")+'" required>'+
+    '<label>توضیح</label><input name="note" value="'+esc(it?it.note:"")+'">'+imgField("عکس رسید (اختیاری)"),
+    fd=>{const date=readDate(fd,"d");if(!date){alert("تاریخ درست نیست.");return false;}
+      const data={date:date,category:fd.get("custom").trim()||fd.get("category"),amount:intVal(fd,"amount"),note:fd.get("note").trim(),image:modalImage};
+      if(it)Object.assign(it,data);else S.expenses.push(Object.assign({id:uid()},data));
+      save();renderAll();},modalImage);
+}
+function delExpense(id){confirmDel("این مصرف حذف شود؟",()=>{S.expenses=S.expenses.filter(x=>x.id!==id);});}
+function renderDebts(){
+  const rows=S.debts.map(d=>{
+    const rem=remainingOf(d),pct=d.amount?Math.min(100,Math.round(paidOf(d)/d.amount*100)):0;
+    const col=rem===0?"var(--green)":pct>=50?"var(--yellow)":"var(--red)";
+    return "<tr><td>"+esc(d.title)+"</td><td>"+esc(d.person)+"</td><td>"+esc(d.date)+"</td><td>"+money(d.amount)+
+    "</td><td>"+money(paidOf(d))+"</td><td>"+money(rem)+'</td><td><div class="bar"><i style="width:'+pct+"%;background:"+col+'"></i></div><small>'+fmt(pct)+"٪</small></td>"+
+    "<td>"+paymentsHtml(d)+'</td><td class="admin-only"><button class="btn small" onclick="payDebt(\''+d.id+'\')">پرداخت</button> '+
+    '<button class="btn ghost small" onclick="editDebt(\''+d.id+'\')">ویرایش</button> '+
+    '<button class="btn danger small" onclick="delDebt(\''+d.id+'\')">حذف</button></td></tr>';}).join("");
+  const totRem=S.debts.reduce((s,d)=>s+remainingOf(d),0);
+  $("sec-debts").innerHTML="<h2>بدهی‌ها</h2>"+
+    '<div class="toolbar"><span class="admin-only"><button class="btn" onclick="editDebt()">+ بدهی جدید</button></span>'+
+    "<span>جمع باقی بدهی‌ها: <b>"+money(totRem)+"</b></span></div>"+
+    '<div class="card tblwrap"><table><tr><th>عنوان</th><th>شخص</th><th>تاریخ</th><th>مبلغ اصلی</th><th>پرداخت‌شده</th><th>باقی</th><th>پیشرفت</th><th>پرداخت‌ها</th><th class="admin-only">عملیات</th></tr>'+
+    (rows||'<tr><td colspan="9">بدهی ثبت نشده است.</td></tr>')+"</table></div>";
+}
+function editDebt(id){
+  if(!guard())return;
+  const it=id?S.debts.find(x=>x.id===id):null;
+  openModal(it?"ویرایش بدهی":"بدهی جدید",
+    '<label>عنوان</label><input name="title" value="'+esc(it?it.title:"")+'" required>'+
+    '<label>شخص / طلبکار</label><input name="person" value="'+esc(it?it.person:"")+'">'+
+    '<label>مبلغ اصلی (افغانی)</label><input name="amount" type="number" min="1" step="1" value="'+(it?+it.amount:"")+'" required>'+
+    dateInputs("d",it?it.date:null),
+    fd=>{const date=readDate(fd,"d");if(!date){alert("تاریخ درست نیست.");return false;}
+      const data={title:fd.get("title").trim(),person:fd.get("person").trim(),amount:intVal(fd,"amount"),date:date};
+      if(it){if(data.amount<paidOf(it)){alert("مبلغ اصلی نمی‌تواند کمتر از پرداخت‌شده باشد.");return false;}Object.assign(it,data);}
+      else S.debts.push(Object.assign({id:uid(),payments:[]},data));
+      save();renderAll();});
+}
+function payDebt(id){const d=S.debts.find(x=>x.id===id);if(d)payModal(d,d.title);}
+function delDebt(id){confirmDel("این بدهی حذف شود؟",()=>{S.debts=S.debts.filter(x=>x.id!==id);});}
+function monthlyReportHtml(){
+  const p=pk(),st=periodStats(p);
+  const rb=S.rentBills.filter(b=>b.period===p),eb=S.electricityBills.filter(b=>b.period===p);
+  const inc=S.incomes.filter(i=>i.date.startsWith(p)),exp=S.expenses.filter(i=>i.date.startsWith(p));
+  const billRows=(arr,elec)=>arr.map(b=>"<tr><td>"+shopLabel(shopById(b.shopId))+"</td>"+
+    (elec?"<td>"+fmt(b.prev)+" ← "+fmt(b.current)+" ("+fmt(b.current-b.prev)+" kWh × "+fmt(b.rate)+")</td>":"")+
+    "<td>"+money(b.amount)+"</td><td>"+money(paidOf(b))+"</td><td>"+money(remainingOf(b))+"</td><td>"+paymentsHtml(b)+"</td></tr>").join("")||'<tr><td colspan="6">—</td></tr>';
+  const debtRows=S.debts.map(d=>"<tr><td>"+esc(d.title)+"</td><td>"+esc(d.person)+"</td><td>"+money(d.amount)+"</td><td>"+money(paidOf(d))+"</td><td>"+money(remainingOf(d))+"</td></tr>").join("")||'<tr><td colspan="5">—</td></tr>';
+  return '<div id="reportArea" style="background:var(--card);padding:18px;border-radius:14px">'+
+  "<h2>گزارش ماهانه "+esc(S.settings.marketName)+" — "+periodLabel(p)+"</h2>"+
+  '<div class="card tblwrap"><h3>خلاصه</h3><table>'+
+  [["کرایه مورد انتظار",st.rentExp],["کرایه وصول‌شده",st.rentPaid],["باقی کرایه",st.rentRem],
+   ["برق مورد انتظار",st.elecExp],["برق وصول‌شده",st.elecPaid],["باقی برق",st.elecRem],
+   ["درآمد سایر",st.otherInc],["درآمد کل",st.totalInc],["مصارف",st.exp],["پرداخت بدهی",st.debtPaid],
+   ["جریان نقدی خالص",st.net],["مطالبات کل",st.claims]]
+   .map(([t,v])=>"<tr><td>"+t+"</td><td><b>"+money(v)+"</b></td></tr>").join("")+"</table></div>"+
+  '<div class="card tblwrap"><h3>کرایه دوکان‌ها</h3><table><tr><th>دوکان</th><th>مبلغ</th><th>پرداخت</th><th>باقی</th><th>پرداخت‌ها</th></tr>'+billRows(rb,false)+"</table></div>"+
+  '<div class="card tblwrap"><h3>برق دوکان‌ها</h3><table><tr><th>دوکان</th><th>قرائت</th><th>مبلغ</th><th>پرداخت</th><th>باقی</th><th>پرداخت‌ها</th></tr>'+billRows(eb,true)+"</table></div>"+
+  '<div class="card tblwrap"><h3>درآمد دستی</h3><table><tr><th>تاریخ</th><th>دسته</th><th>مبلغ</th><th>توضیح</th></tr>'+
+  (inc.map(i=>"<tr><td>"+esc(i.date)+"</td><td>"+esc(i.category)+"</td><td>"+money(i.amount)+"</td><td>"+esc(i.note)+"</td></tr>").join("")||'<tr><td colspan="4">—</td></tr>')+"</table></div>"+
+  '<div class="card tblwrap"><h3>مصارف</h3><table><tr><th>تاریخ</th><th>دسته</th><th>مبلغ</th><th>توضیح</th></tr>'+
+  (exp.map(i=>"<tr><td>"+esc(i.date)+"</td><td>"+esc(i.category)+"</td><td>"+money(i.amount)+"</td><td>"+esc(i.note)+"</td></tr>").join("")||'<tr><td colspan="4">—</td></tr>')+"</table></div>"+
+  '<div class="card tblwrap"><h3>بدهی‌ها</h3><table><tr><th>عنوان</th><th>شخص</th><th>اصلی</th><th>پرداخت</th><th>باقی</th></tr>'+debtRows+"</table></div></div>";
+}
+function renderMonthly(){
+  $("sec-monthly").innerHTML="<h2>گزارش ماهانه — "+periodLabel(pk())+"</h2>"+
+    '<div class="toolbar"><button class="btn" onclick="downloadPdf()">دانلود PDF کامل ماه</button>'+
+    '<button class="btn ghost" onclick="window.print()">چاپ</button></div>'+monthlyReportHtml();
+}
+async function downloadPdf(){
+  const el=$("reportArea");
+  if(!window.html2canvas||!window.jspdf){alert("کتابخانه PDF لود نشد؛ از چاپ مرورگر استفاده کنید.");window.print();return;}
+  try{
+    const canvas=await html2canvas(el,{scale:2,backgroundColor:getComputedStyle(document.body).backgroundColor});
+    const pdf=new window.jspdf.jsPDF("p","mm","a4");
+    const pw=210,ph=297,imgH=canvas.height*pw/canvas.width;
+    let pos=0,first=true;
+    while(pos<imgH){
+      if(!first)pdf.addPage();
+      pdf.addImage(canvas.toDataURL("image/jpeg",0.92),"JPEG",0,-pos,pw,imgH);
+      pos+=ph;first=false;
+    }
+    pdf.save("report-"+pk()+".pdf");
+  }catch(e){alert("ساخت PDF ناموفق بود؛ چاپ مرورگر باز می‌شود.");window.print();}
+}
+function renderAnnual(){
+  let tot={rentPaid:0,elecPaid:0,otherInc:0,totalInc:0,exp:0,debtPaid:0,net:0};
+  const rows=[];
+  for(let m=1;m<=12;m++){const s=periodStats(pkey(period.y,m));
+    Object.keys(tot).forEach(k=>tot[k]+=s[k]);
+    rows.push("<tr><td>"+MONTHS[m-1]+"</td><td>"+money(s.rentPaid)+"</td><td>"+money(s.elecPaid)+"</td><td>"+money(s.otherInc)+
+    "</td><td>"+money(s.totalInc)+"</td><td>"+money(s.exp)+"</td><td>"+money(s.debtPaid)+"</td><td>"+money(s.net)+"</td></tr>");}
+  $("sec-annual").innerHTML="<h2>گزارش سالانه — "+period.y+"</h2>"+
+    '<div class="toolbar"><button class="btn" onclick="downloadCsv()">خروجی CSV</button></div>'+
+    '<div class="card tblwrap"><table><tr><th>ماه</th><th>کرایه وصول</th><th>برق وصول</th><th>درآمد سایر</th><th>درآمد کل</th><th>مصارف</th><th>پرداخت بدهی</th><th>خالص</th></tr>'+
+    rows.join("")+"<tr><td><b>جمع سال</b></td><td><b>"+money(tot.rentPaid)+"</b></td><td><b>"+money(tot.elecPaid)+"</b></td><td><b>"+money(tot.otherInc)+
+    "</b></td><td><b>"+money(tot.totalInc)+"</b></td><td><b>"+money(tot.exp)+"</b></td><td><b>"+money(tot.debtPaid)+"</b></td><td><b>"+money(tot.net)+"</b></td></tr></table></div>";
+}
+function downloadCsv(){
+  const lines=[["ماه","کرایه وصول","برق وصول","درآمد سایر","درآمد کل","مصارف","پرداخت بدهی","خالص"].join(",")];
+  for(let m=1;m<=12;m++){const s=periodStats(pkey(period.y,m));
+    lines.push([MONTHS[m-1]+" "+period.y,s.rentPaid,s.elecPaid,s.otherInc,s.totalInc,s.exp,s.debtPaid,s.net].join(","));}
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8"}));
+  a.download="annual-"+period.y+".csv";a.click();URL.revokeObjectURL(a.href);
+}
+let adminsCache=null;
+async function renderUsers(){
+  const el=$("sec-users");
+  if(!isAdmin){el.innerHTML="<h2>مدیریت کاربران</h2><p>فهرست مدیران فقط برای مدیران دیده می‌شود. با دکمه «ورود مدیران» وارد شوید.</p>";return;}
+  el.innerHTML="<h2>مدیریت کاربران (مدیران)</h2><p>در حال خواندن…</p>";
+  try{
+    const{data,error}=await sb.from("market_admins").select("email").order("email");
+    if(error)throw error;adminsCache=data;
+  }catch(e){el.innerHTML="<h2>مدیریت کاربران</h2><p>خطا: "+esc(e.message||e)+"</p>";return;}
+  if(curSec!=="users")return;
+  el.innerHTML="<h2>مدیریت کاربران (مدیران)</h2>"+
+    '<div class="toolbar"><button class="btn" onclick="addAdmin()">+ افزودن مدیر</button>'+
+    "<small>ابتدا در Supabase Authentication برای ایمیل مدیر جدید کاربر بسازید.</small></div>"+
+    '<div class="card tblwrap"><table><tr><th>ایمیل</th><th>عملیات</th></tr>'+
+    adminsCache.map(a=>"<tr><td>"+esc(a.email)+"</td><td>"+
+      (a.email===userEmail?"<small>شما</small>":'<button class="btn danger small" onclick="delAdmin(\''+esc(a.email)+'\')">حذف</button>')+
+      "</td></tr>").join("")+"</table></div>";
+}
+function addAdmin(){
+  if(!guard())return;
+  openModal("افزودن مدیر",'<label>ایمیل مدیر جدید</label><input name="email" type="email" required>',
+    async fd=>{const email=fd.get("email").trim().toLowerCase();
+      const{error}=await sb.from("market_admins").insert({email:email});
+      if(error){alert("خطا: "+error.message);return false;}
+      renderUsers();});
+}
+async function delAdmin(email){
+  if(!guard())return;
+  if(email===userEmail){alert("حذف خودتان مجاز نیست.");return;}
+  if(!confirm("مدیر "+email+" حذف شود؟"))return;
+  const{error}=await sb.from("market_admins").delete().eq("email",email);
+  if(error)alert("خطا: "+error.message);else renderUsers();
+}
+function renderSettings(){
+  modalImage=S.settings.logo||"";
+  $("sec-settings").innerHTML="<h2>تنظیمات سیستم</h2>"+
+  '<div class="card"><form id="setForm">'+
+  '<label>نام مارکت</label><input name="marketName" value="'+esc(S.settings.marketName)+'" '+(isAdmin?"":"disabled")+">"+
+  '<label>نرخ پیش‌فرض برق (افغانی / کیلووات)</label><input name="electricityRate" type="number" min="0" step="1" value="'+(+S.settings.electricityRate||0)+'" '+(isAdmin?"":"disabled")+">"+
+  '<label>تم</label><select name="theme" '+(isAdmin?"":"disabled")+">"+
+  [["dark","تیره طلایی"],["light","روشن"],["blue","آبی"]].map(([v,t])=>'<option value="'+v+'" '+(S.settings.theme===v?"selected":"")+">"+t+"</option>").join("")+"</select>"+
+  (isAdmin?imgField("لوگوی مارکت"):"")+
+  (isAdmin?'<div style="margin-top:14px"><button class="btn" type="submit">ذخیره تنظیمات</button></div>':"<p><small>فقط مدیران می‌توانند تنظیمات را تغییر دهند.</small></p>")+
+  "</form></div>"+
+  '<div class="card"><h3>پشتیبان‌گیری</h3>'+
+  '<button class="btn ghost" onclick="backupJson()">دانلود پشتیبان JSON</button> '+
+  (isAdmin?'<label class="btn ghost" style="display:inline-block">بازیابی از JSON<input type="file" accept=".json,application/json" style="display:none" onchange="restoreJson(this)"></label>':"")+
+  "</div>"+
+  '<div class="card"><h3>نصب برنامه</h3><p id="installHint"></p>'+
+  '<button class="btn" id="installBtn2">نصب برنامه</button></div>';
+  const fi=$("mImg");
+  if(fi)fi.onchange=async()=>{if(fi.files[0]){modalImage=await compressImage(fi.files[0]);
+    const p=$("mImgPrev");if(p){p.src=modalImage;p.style.display="";}}};
+  const del=$("mImgDel");if(del)del.onclick=()=>{modalImage="";const p=$("mImgPrev");if(p)p.style.display="none";};
+  $("setForm").onsubmit=e=>{e.preventDefault();if(!guard())return;
+    const fd=new FormData(e.target);
+    S.settings.marketName=fd.get("marketName").trim()||"مارکت";
+    S.settings.electricityRate=intVal(fd,"electricityRate");
+    S.settings.theme=fd.get("theme");S.settings.logo=modalImage;
+    applyBrand();save();renderAll();alert("تنظیمات ذخیره شد.");};
+  updateInstallUI();
+}
+function backupJson(){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:"application/json"}));
+  a.download="market-backup-"+pk()+".json";a.click();URL.revokeObjectURL(a.href);
+}
+async function restoreJson(input){
+  if(!guard())return;
+  const f=input.files[0];if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());
+    if(!data||typeof data!=="object"||!Array.isArray(data.shops))throw new Error("ساختار فایل درست نیست");
+    if(!confirm("داده فعلی با پشتیبان جایگزین شود؟"))return;
+    S=Object.assign(emptyState(),data);
+    S.settings=Object.assign(emptyState().settings,data.settings||{});
+    ["shops","rentBills","electricityBills","incomes","expenses","debts"].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[];});
+    applyBrand();save();renderAll();alert("بازیابی انجام شد.");
+  }catch(e){alert("بازیابی ناموفق: "+e.message);}
+}
+function renderAll(){
+  const r={dashboard:renderDashboard,shops:renderShops,rent:renderRent,electricity:renderElectricity,
+    incomes:renderIncomes,expenses:renderExpenses,debts:renderDebts,monthly:renderMonthly,
+    annual:renderAnnual,users:renderUsers,settings:renderSettings};
+  if(r[curSec])r[curSec]();
+}
+// --- PWA: نصب برنامه (موبایل و دسکتاپ) ---
+let deferredInstall=null;
+const isStandalone=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+function updateInstallUI(){
+  const installed=isStandalone()||localStorage.getItem("marketInstalled")==="1";
+  const btn=$("installBtn");if(btn)btn.style.display=installed?"none":"";
+  const btn2=$("installBtn2"),hint=$("installHint");
+  if(btn2)btn2.style.display=installed?"none":"";
+  if(hint)hint.textContent=installed?"برنامه نصب شده است.":
+    "برای نصب: دکمه «نصب برنامه» را بزنید. اگر پنجره نصب نیامد — موبایل (کروم اندروید): منوی ⋮ ← «نصب برنامه / افزودن به صفحه اصلی». کامپیوتر (کروم/اج): آیکون نصب در نوار آدرس یا منوی ⋮ ← «نصب مدیریت مارکت»؛ بعد میانبر روی دسکتاپ/استارت ساخته می‌شود.";
+  if(btn2)btn2.onclick=installApp;
+}
+async function installApp(){
+  if(deferredInstall){
+    deferredInstall.prompt();
+    const choice=await deferredInstall.userChoice;
+    if(choice.outcome==="accepted")localStorage.setItem("marketInstalled","1");
+    deferredInstall=null;updateInstallUI();
+  }else{
+    alert("پنجره نصب خودکار در دسترس نیست.\n\nموبایل (کروم اندروید): منوی ⋮ بالای مرورگر ← «نصب برنامه» یا «افزودن به صفحه اصلی».\n\nکامپیوتر (کروم/اج): آیکون نصب در نوار آدرس، یا منوی ⋮ ← «نصب مدیریت مارکت».\n\nنکته: نصب فقط روی HTTPS (مثل GitHub Pages) یا localhost کار می‌کند.");
+  }
+}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;updateInstallUI();});
+window.addEventListener("appinstalled",()=>{localStorage.setItem("marketInstalled","1");deferredInstall=null;updateInstallUI();});
+$("installBtn").onclick=installApp;
+updateInstallUI();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
+  window.addEventListener("load",()=>{navigator.serviceWorker.register("./sw.js").catch(()=>{});});
+}
+init();
+</script>
+</body>
+</html>
