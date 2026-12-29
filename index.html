@@ -127,7 +127,8 @@ body:not(.is-admin) .admin-only{display:none!important}
 .debtProg{display:flex;align-items:center;gap:10px}.debtProg .progRow{flex:1}
 .meta{color:var(--dim);font-size:13px;line-height:1.9}
 .cardBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
-.histRow{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px}
+.histRow{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px}
+.histRow>span:first-child{flex:1;min-width:170px}
 .histRow:last-child{border-bottom:0}
 .chart{display:flex;align-items:flex-end;gap:4px;height:180px;padding-top:8px}
 .chart .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:var(--dim);min-width:0}
@@ -411,15 +412,17 @@ function elecRateFor(shop,period,defRate){
   (shop.elecRates||[]).forEach(r=>{if(r.from<=period&&r.from>=best){best=r.from;amt=+r.rate||0;}});
   return amt;
 }
+/* قانون هارون: برای یک دوکان در یک ماه فقط یک سند کرایه صادر می‌شود؛
+   در صدور گروهی دوکانی که سند دارد رد و تعداد ردشده گزارش می‌شود. */
 function issueRentBills(state,period,makeId){
-  let created=0;
+  let created=0,skipped=0;
   state.shops.forEach(sh=>{
     if(sh.status!=="کرایه‌ای"||!sh.hasRent)return;
-    if(state.rentBills.some(b=>b.shopId===sh.id&&b.period===period))return;
+    if(state.rentBills.some(b=>b.shopId===sh.id&&normPeriod(b.period)===period)){skipped++;return;}
     state.rentBills.push({id:makeId(),shopId:sh.id,period:period,amount:rateForPeriod(sh,period),payments:[]});
     created++;
   });
-  return created;
+  return{created:created,skipped:skipped};
 }
 function elecAmount(prev,cur,rate){if(+cur<+prev)return null;return Math.round((+cur-+prev)*(+rate||0));}
 function addPayment(bill,payment){
@@ -896,7 +899,7 @@ function renderDashboard(){
 }
 
 /* ===== دوکان‌ها ===== */
-function shopBill(sh,p){return S.rentBills.find(b=>b.shopId===sh.id&&b.period===(p||pk()));}
+function shopBill(sh,p){return S.rentBills.find(b=>b.shopId===sh.id&&normPeriod(b.period)===(p||pk()));}
 function renderShops(){
   const floors=[...new Set(S.shops.map(s=>s.floor))].sort((a,b)=>a-b);
   const types=[...new Set(S.shops.map(s=>s.type).filter(Boolean))];
@@ -1037,7 +1040,8 @@ function shopDetails(id){
   const sh=shopById(id);if(!sh)return;
   const rb=S.rentBills.filter(b=>b.shopId===id).sort((a,b)=>b.period.localeCompare(a.period));
   const eb=S.electricityBills.filter(b=>b.shopId===id).sort((a,b)=>b.period.localeCompare(a.period));
-  const hist=(arr,label)=>arr.length?arr.map(b=>'<div class="histRow"><span>'+periodLabel(b.period)+" — "+money(b.amount)+" • پرداخت "+money(paidOf(b))+" • باقی "+money(remainingOf(b))+"</span>"+statusBadge(b)+"</div>").join(""):'<div class="meta">'+label+" ندارد.</div>";
+  const hist=(arr,label,kind)=>arr.length?arr.map(b=>'<div class="histRow"><span>'+periodLabel(b.period)+" — "+money(b.amount)+" • پرداخت "+money(paidOf(b))+" • باقی "+money(remainingOf(b))+"</span>"+statusBadge(b)+
+    '<button type="button" class="btn danger small admin-only" onclick="delBill(\''+kind+"','"+b.id+'\')">'+(kind==="rent"?"حذف سند":"حذف بل")+"</button></div>").join(""):'<div class="meta">'+label+" ندارد.</div>";
   openModal("جزئیات دوکان "+sh.number,
     (sh.image?'<img class="prev" style="max-width:100%;width:100%" src="'+sh.image+'">':"")+
     '<div class="kv"><span>منزل / نوع</span><b>'+esc(sh.floor)+" / "+esc(sh.type||"—")+'</b></div>'+
@@ -1051,8 +1055,8 @@ function shopDetails(id){
     (sh.hasRent?'<button type="button" class="btn small admin-only" onclick="registerRent(\''+sh.id+'\')">ثبت کرایه</button>':"")+
     (sh.hasElectricity?'<button type="button" class="btn small admin-only" onclick="registerElec(\''+sh.id+'\')">ثبت برق</button>':"")+
     "</div>"+
-    "<h4 style='margin:16px 0 6px'>سوابق کرایه</h4>"+hist(rb,"سند کرایه")+
-    "<h4 style='margin:16px 0 6px'>سوابق برق</h4>"+hist(eb,"بل برق"),
+    "<h4 style='margin:16px 0 6px'>سوابق کرایه</h4>"+hist(rb,"سند کرایه","rent")+
+    "<h4 style='margin:16px 0 6px'>سوابق برق</h4>"+hist(eb,"بل برق","elec"),
     null,{wide:true,hideSubmit:true,cancelLabel:"بستن"});
 }
 
@@ -1079,7 +1083,7 @@ function billCard(b,sh,kind){
     (kind==="rent"&&sh?'<button class="btn ghost small admin-only" onclick="rateModal(\''+sh.id+'\',\'rent\')">تغییر کرایه</button>':"")+
     (kind==="elec"&&sh?'<button class="btn ghost small admin-only" onclick="rateModal(\''+sh.id+'\',\'elec\')">تغییر نرخ برق</button>':"")+
     (kind==="elec"&&b?'<button class="btn ghost small admin-only" onclick="editElecBill(\''+b.id+'\')">ویرایش بل</button>':"")+
-    (kind==="elec"&&b&&!(b.payments||[]).length?'<button class="btn danger small admin-only" onclick="delElecBill(\''+b.id+'\')">حذف بل</button>':"")+
+    (b?'<button class="btn danger small admin-only" onclick="delBill(\''+kind+"','"+b.id+'\')">'+(kind==="rent"?"حذف سند":"حذف بل")+"</button>":"")+
     "</div></div>";
 }
 function payBill(kind,id){
@@ -1097,16 +1101,19 @@ function registerRent(shopId){
     S.rentBills.push(b);
     logActivity("صدور سند کرایه "+shopTitle(sh)+" — "+periodLabel(pk()));
     save();renderAll();
+  }else{
+    toast("سند کرایه "+shopTitle(sh)+" برای "+periodLabel(pk())+" قبلاً صادر شده است؛ صدور دوم انجام نشد.");
   }
-  if(remainingOf(b)<=0){billHistory("rent",b.id);toast("کرایه این ماه کامل پرداخت شده است.");return;}
+  if(remainingOf(b)<=0){billHistory("rent",b.id);return;}
   payBill("rent",b.id);
 }
 function registerElec(shopId){
   if(!guard()||!guardOpen(pk()))return;
   const sh=shopById(shopId);if(!sh||!sh.hasElectricity)return;
-  const b=S.electricityBills.find(x=>x.shopId===shopId&&x.period===pk());
+  const b=S.electricityBills.find(x=>x.shopId===shopId&&normPeriod(x.period)===pk());
   if(!b){editElecBill(null,shopId);return;}
-  if(remainingOf(b)<=0){billHistory("elec",b.id);toast("برق این ماه کامل پرداخت شده است.");return;}
+  toast("بل برق "+shopTitle(sh)+" برای "+periodLabel(pk())+" قبلاً صادر شده است؛ صدور دوم انجام نشد.");
+  if(remainingOf(b)<=0){billHistory("elec",b.id);return;}
   payBill("elec",b.id);
 }
 function billHistory(kind,id){
@@ -1117,7 +1124,8 @@ function billHistory(kind,id){
     '<div class="kv"><span>مبلغ سند</span><b>'+money(b.amount)+'</b></div>'+
     '<div class="kv"><span>پرداخت‌شده</span><b>'+money(paidOf(b))+'</b></div>'+
     '<div class="kv"><span>باقی‌مانده</span><b>'+money(remainingOf(b))+"</b></div>"+
-    "<h4 style='margin:14px 0 6px'>پرداخت‌ها</h4>"+paymentsListHtml(b,kind),
+    "<h4 style='margin:14px 0 6px'>پرداخت‌ها</h4>"+paymentsListHtml(b,kind)+
+    '<div class="cardBtns" style="margin-top:14px"><button type="button" class="btn danger small admin-only" onclick="delBill(\''+kind+"','"+b.id+'\')">'+(kind==="rent"?"حذف سند کرایه":"حذف بل برق")+"</button></div>",
     null,{hideSubmit:true,cancelLabel:"بستن"});
 }
 function rateModal(shopId,kind){
@@ -1144,9 +1152,14 @@ function rateModal(shopId,kind){
 }
 function issueRent(){
   if(!guard()||!guardOpen(pk()))return;
-  const n=issueRentBills(S,pk(),uid);
-  if(n){logActivity("صدور "+n+" سند کرایه برای "+periodLabel(pk()));save();renderAll();toast(n+" سند کرایه صادر شد.");}
-  else toast("سند تازه‌ای لازم نبود؛ همه صادر شده‌اند.");
+  const r=issueRentBills(S,pk(),uid);
+  if(r.created){
+    logActivity("صدور "+r.created+" سند کرایه برای "+periodLabel(pk())+(r.skipped?" ("+r.skipped+" دوکان تکراری رد شد)":""));
+    save();renderAll();
+    toast(r.created+" سند کرایه صادر شد."+(r.skipped?" "+r.skipped+" دوکان چون برای "+periodLabel(pk())+" سند داشتند رد شدند.":""));
+  }else if(r.skipped){
+    toast("صدور انجام نشد؛ برای هر "+r.skipped+" دوکان در "+periodLabel(pk())+" سند کرایه قبلاً صادر شده است.",true);
+  }else toast("دوکان کرایه‌ای برای صدور سند نیست.",true);
 }
 /* ===== برق (ثبت از داخل دوکان) ===== */
 function lastReading(shopId,beforePeriod){
@@ -1174,8 +1187,8 @@ function editElecBill(id,presetShopId){
       const prev=intVal(fd,"prev"),curR=intVal(fd,"current"),rate=intVal(fd,"rate");
       const amount=elecAmount(prev,curR,rate);
       if(amount===null)return mErr("قرائت فعلی از قبلی کمتر است؛ میتر را بررسی کنید.");
-      if(!bill&&S.electricityBills.some(b=>b.shopId===shopId&&b.period===p))
-        return mErr("برای این دوکان در این ماه بل ثبت شده است؛ همان بل را ویرایش کنید.");
+      if(!bill&&S.electricityBills.some(b=>b.shopId===shopId&&normPeriod(b.period)===p))
+        return mErr("بل برق این دوکان برای "+periodLabel(p)+" قبلاً صادر شده است؛ صدور دوم انجام نشد. همان بل را ویرایش کنید.");
       if(bill&&amount<paidOf(bill))return mErr("مبلغ تازه از پرداخت‌شده کمتر است.");
       if(bill){Object.assign(bill,{prev:prev,current:curR,rate:rate,amount:amount});logActivity("ویرایش بل برق "+shopTitle(shopById(shopId)));}
       else{S.electricityBills.push({id:uid(),shopId:shopId,period:p,prev:prev,current:curR,rate:rate,amount:amount,payments:[]});
@@ -1199,14 +1212,32 @@ function editElecBill(id,presetShopId){
       upd();
     }});
 }
-function delElecBill(id){
-  const b=S.electricityBills.find(x=>x.id===id);if(!b)return;
-  if((b.payments||[]).length){toast("بلی که پرداخت دارد حذف نمی‌شود.",true);return;}
-  confirmDel("بل برق "+shopTitle(shopById(b.shopId))+" ("+periodLabel(b.period)+") حذف شود؟",()=>{
-    S.electricityBills=S.electricityBills.filter(x=>x.id!==id);
-    logActivity("حذف بل برق");toast("بل حذف شد.");
-  });
+/* برگشت سند: مدیر می‌تواند سند کرایه/بل برق صادرشده را حذف کند.
+   اگر سند پرداخت دارد، اول هشدار روشن و بعد تأیید جدا گرفته می‌شود،
+   چون پرداخت‌ها هم حذف و از درآمد کم می‌شوند. */
+function delBill(kind,id){
+  if(!guard())return;
+  const isRent=kind==="rent";
+  const arr=isRent?S.rentBills:S.electricityBills;
+  const b=arr.find(x=>x.id===id);if(!b)return;
+  if(!guardOpen(normPeriod(b.period)))return;
+  const label=(isRent?"سند کرایه ":"بل برق ")+shopTitle(shopById(b.shopId))+" ("+periodLabel(b.period)+")";
+  const doDel=()=>{
+    if(isRent)S.rentBills=S.rentBills.filter(x=>x.id!==id);
+    else S.electricityBills=S.electricityBills.filter(x=>x.id!==id);
+    logActivity("حذف "+label);
+    save();renderAll();toast(label+" حذف شد.");
+  };
+  const pays=b.payments||[];
+  if(pays.length){
+    confirmModal("هشدار: "+label+" "+pays.length+" پرداخت به مبلغ "+money(paidOf(b))+" دارد. با حذف سند، همه پرداخت‌های آن هم حذف می‌شوند و این مبلغ از درآمد کم می‌شود. ادامه می‌دهید؟",()=>{
+      confirmModal("تأیید نهایی: "+label+" و همه پرداخت‌هایش برای همیشه حذف شوند؟",doDel);
+    });
+  }else{
+    confirmModal(label+" حذف شود؟",doDel);
+  }
 }
+function delElecBill(id){delBill("elec",id);}
 
 /* ===== درآمد ===== */
 function unifiedIncomes(p){
