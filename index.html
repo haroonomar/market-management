@@ -398,11 +398,8 @@ function paidOf(b){return (b.payments||[]).reduce((s,p)=>s+num(p.amount),0);}
 function remainingOf(b){return Math.max(0,num(b.amount)-paidOf(b));}
 /* پرداخت‌های یک سند تا پایان ماه per (پرداخت بدون تاریخ، پرداخت‌شده حساب می‌شود) */
 function paidUpTo(b,per){return (b.payments||[]).reduce((s,x)=>{const n=normDate(x.date);return s+((!n||n.slice(0,7)<=per)?num(x.amount):0);},0);}
-function paidBefore(b,per){return (b.payments||[]).reduce((s,x)=>{const n=normDate(x.date);return s+((!n||n.slice(0,7)<per)?num(x.amount):0);},0);}
 function paidIn(b,per){return (b.payments||[]).reduce((s,x)=>s+(inPeriod(x.date,per)?num(x.amount):0),0);}
 const remainingAt=(b,per)=>Math.max(0,num(b.amount)-paidUpTo(b,per));
-const prevRemainingOf=(bills,shopId,per)=>bills.filter(b=>b.shopId===shopId&&normPeriod(b.period)<per)
-  .reduce((s,b)=>s+remainingAt(b,per),0);
 function pctOf(paid,total){if(!total)return 0;return Math.min(100,Math.floor(paid/total*100));}
 function rateForPeriod(shop,period){
   let amt=+shop.rentAmount||0,best="";
@@ -604,18 +601,17 @@ function confirmDel(msg,fn){if(!guard())return;confirmModal(msg,()=>{fn();save()
 /* ===== آمار دوره ===== */
 function periodStats(p){
   const sum=(arr,f)=>arr.reduce((s,x)=>s+f(x),0);
-  /* کرایه/برق مورد انتظار ماه = سندهای همین ماه + باقی‌مانده پرداخت‌نشده ماه‌های قبل.
-     باقی‌مانده = همان مورد انتظار منهای پرداخت‌های همین ماه روی همان سندها؛
-     پرداخت ماه‌های قبل دوباره شمرده نمی‌شود چون از باقی‌مانده قبلی کم شده است. */
+  /* قانون هارون: کرایه و برق باید در همان ماه تمام شود؛ باقی‌مانده ماه قبل
+     به ماه بعد منتقل و نمایش داده نمی‌شود. مورد انتظار و باقی‌مانده هر ماه
+     فقط سندهای همان ماه است. پرداخت روی سند ماه قبل همچنان ممکن است و
+     نقد آن در درآمد ماه پرداخت می‌آید، ولی باقی‌مانده‌اش در ماه بعد دیده نمی‌شود. */
   const billStats=(bills)=>{
     const cur=bills.filter(b=>normPeriod(b.period)===p);
-    const prev=bills.filter(b=>normPeriod(b.period)<p);
     const issued=sum(cur,b=>num(b.amount));
-    const prevRem=sum(prev,b=>Math.max(0,num(b.amount)-paidBefore(b,p)));
-    const rem=sum(cur.concat(prev),b=>remainingAt(b,p));
-    const cash=sum(bills,b=>paidIn(b,p)); /* نقد دریافتی ماه (درآمد)، شامل پیش‌پرداخت سند آینده */
-    const paid=sum(cur.concat(prev),b=>paidIn(b,p)); /* پرداخت همین ماه بابت مورد انتظار */
-    return{issued,prevRem,exp:issued+prevRem,rem,cash,paid};
+    const rem=sum(cur,b=>remainingAt(b,p));
+    const cash=sum(bills,b=>paidIn(b,p)); /* نقد دریافتی ماه (درآمد)، شامل پرداخت سند ماه قبل/پیش‌پرداخت */
+    const paid=sum(cur,b=>paidIn(b,p)); /* پرداخت همین ماه بابت سندهای همین ماه */
+    return{issued,exp:issued,rem,cash,paid};
   };
   const R=billStats(S.rentBills),E=billStats(S.electricityBills);
   /* درآمد نقدی ماه: پرداخت کرایه/برق با تاریخ ثبت پرداخت شمرده می‌شود و
@@ -629,8 +625,8 @@ function periodStats(p){
   const debtRemainOf=(cur)=>sum(S.debts.filter(d=>debtCur(d)===cur&&(!normDate(d.date)||normDate(d.date).slice(0,7)<=p)),d=>remainingAt(d,p));
   const debtRemain=debtRemainOf("AFN"),debtRemainUsd=debtRemainOf("USD");
   const totalInc=R.cash+E.cash+otherInc;
-  return{rentIssued:R.issued,rentPrevRem:R.prevRem,rentExp:R.exp,rentPaid:R.paid,rentCash:R.cash,rentRem:R.rem,
-    elecIssued:E.issued,elecPrevRem:E.prevRem,elecExp:E.exp,elecPaid:E.paid,elecCash:E.cash,elecRem:E.rem,
+  return{rentIssued:R.issued,rentExp:R.exp,rentPaid:R.paid,rentCash:R.cash,rentRem:R.rem,
+    elecIssued:E.issued,elecExp:E.exp,elecPaid:E.paid,elecCash:E.cash,elecRem:E.rem,
     otherInc,exp,debtPaid,debtPaidUsd,debtRegistered,debtRemain,debtRemainUsd,
     claims:R.rem+E.rem,totalInc,net:totalInc-exp-debtPaid};
 }
@@ -856,10 +852,10 @@ function renderDashboard(){
     statCard("جملهٔ مصارف ماه",st.exp,"red","مصارف ثبت‌شده این ماه")+
     statCard("قرض‌های داده‌شده در این ماه",st.debtPaid,st.debtPaid>0?"amber":"","باقی‌مانده همهٔ قرض‌ها: "+money(st.debtRemain));
   const cards=
-    statCard("کرایه مورد انتظار",st.rentExp,"",st.rentPrevRem>0?"شامل باقی‌مانده ماه‌های قبل: "+money(st.rentPrevRem):"سندهای این ماه")+
+    statCard("کرایه مورد انتظار",st.rentExp,"","سندهای این ماه")+
     statCard("کرایه داده‌شده",st.rentCash,"green",pctOf(st.rentPaid,st.rentExp)+"٪ از کرایه مورد انتظار داده شده")+
     statCard("باقی‌مانده کرایه",st.rentRem,st.rentRem>0?"amber":"")+
-    statCard("برق مورد انتظار",st.elecExp,"",st.elecPrevRem>0?"شامل باقی‌مانده ماه‌های قبل: "+money(st.elecPrevRem):"بل‌های این ماه")+
+    statCard("برق مورد انتظار",st.elecExp,"","بل‌های این ماه")+
     statCard("برق داده‌شده",st.elecCash,"green",pctOf(st.elecPaid,st.elecExp)+"٪ از برق مورد انتظار داده شده")+
     statCard("باقی‌مانده برق",st.elecRem,st.elecRem>0?"amber":"")+
     statCard("درآمد دیگر ماه",st.otherInc)+
@@ -930,8 +926,6 @@ function renderShops(){
       '<div class="kv"><span>کرایه این ماه</span><b>'+fmt(amt)+" / پرداخت "+fmt(paid)+" / باقی "+fmt(rem)+" "+cur()+'</b></div>'+
       progHtml(paid,amt)+
       '<div class="kv"><span>برق این ماه</span><b>'+(eb?fmt(eAmt)+" / پرداخت "+fmt(ePaid)+" / باقی "+fmt(eRem)+" "+cur():"بل ندارد")+'</b></div>'+
-      ((prevRemainingOf(S.rentBills,sh.id,pk())+prevRemainingOf(S.electricityBills,sh.id,pk()))>0
-        ?'<div class="kv"><span>باقی‌مانده ماه‌های قبل</span><b style="color:var(--amber)">کرایه '+fmt(prevRemainingOf(S.rentBills,sh.id,pk()))+" / برق "+fmt(prevRemainingOf(S.electricityBills,sh.id,pk()))+" "+cur()+"</b></div>":"")+
       (eb?progHtml(ePaid,eAmt):"")+
       '<div class="cardBtns">'+
       (sh.hasRent?'<button class="btn small admin-only" onclick="registerRent(\''+sh.id+'\')">ثبت کرایه</button>':"")+
@@ -1439,10 +1433,8 @@ function delDebt(id){
 function monthlySummaryRows(p){
   const st=periodStats(p);
   return [
-   ["کرایه سندهای این ماه",st.rentIssued],["باقی‌مانده کرایه ماه‌های قبل",st.rentPrevRem],
-   ["کرایه مورد انتظار (جمع)",st.rentExp],["کرایه داده‌شده (درآمد)",st.rentCash],["باقی‌مانده کرایه",st.rentRem],
-   ["برق بل‌های این ماه",st.elecIssued],["باقی‌مانده برق ماه‌های قبل",st.elecPrevRem],
-   ["برق مورد انتظار (جمع)",st.elecExp],["برق داده‌شده (درآمد)",st.elecCash],["باقی‌مانده برق",st.elecRem],
+   ["کرایه مورد انتظار",st.rentExp],["کرایه داده‌شده (درآمد)",st.rentCash],["باقی‌مانده کرایه",st.rentRem],
+   ["برق مورد انتظار",st.elecExp],["برق داده‌شده (درآمد)",st.elecCash],["باقی‌مانده برق",st.elecRem],
    ["درآمد دیگر",st.otherInc],["مجموع درآمد",st.totalInc],
    ["مصارف این ماه",st.exp],
    ["قرض‌های داده‌شده در این ماه",st.debtPaid],["قرض‌های باقی‌مانده",st.debtRemain],["قرض‌های دلاری باقی‌مانده (دالر)",st.debtRemainUsd],
@@ -1458,16 +1450,14 @@ function monthlyReportHtml(p){
     const eb=S.electricityBills.find(b=>b.shopId===sh.id&&b.period===p);
     return "<tr><td>"+esc(sh.floor)+"</td><td>"+esc(sh.number)+"</td><td>"+esc(sh.name||"—")+"</td><td>"+esc(sh.tenant||"—")+"</td>"+
     "<td>"+(rb?fmt(rb.amount):"—")+"</td><td>"+(rb?fmt(paidOf(rb)):"—")+"</td><td>"+(rb?fmt(remainingOf(rb)):"—")+"</td>"+
-    "<td>"+fmt(prevRemainingOf(S.rentBills,sh.id,p))+"</td>"+
-    "<td>"+(eb?fmt(eb.amount):"—")+"</td><td>"+(eb?fmt(paidOf(eb)):"—")+"</td><td>"+(eb?fmt(remainingOf(eb)):"—")+"</td>"+
-    "<td>"+fmt(prevRemainingOf(S.electricityBills,sh.id,p))+"</td></tr>";
+    "<td>"+(eb?fmt(eb.amount):"—")+"</td><td>"+(eb?fmt(paidOf(eb)):"—")+"</td><td>"+(eb?fmt(remainingOf(eb)):"—")+"</td></tr>";
   }).join("");
   return "<h2 style='margin:0 0 4px'>گزارش ماهانه "+esc(S.settings.marketName||"مارکت")+" — "+periodLabel(p)+"</h2>"+
   "<div style='color:#666;margin-bottom:12px'>واحد پول: "+esc(cur())+"</div>"+
   "<table style='width:100%;border-collapse:collapse;margin-bottom:18px'>"+
   rows.map(([t,v])=>"<tr><td style='border:1px solid #ccc;padding:7px'>"+esc(t)+"</td><td style='border:1px solid #ccc;padding:7px'><b>"+(typeof v==="number"?fmt(v):esc(v))+"</b></td></tr>").join("")+"</table>"+
   "<h3>جزئیات دوکان‌ها</h3><table style='width:100%;border-collapse:collapse;font-size:13px'>"+
-  "<tr>"+["منزل","دوکان","نام","مستأجر","کرایه","پرداخت کرایه","باقی کرایه","باقی کرایه قبلی","برق","پرداخت برق","باقی برق","باقی برق قبلی"].map(h=>"<th style='border:1px solid #ccc;padding:6px;background:#eee'>"+h+"</th>").join("")+"</tr>"+
+  "<tr>"+["منزل","دوکان","نام","مستأجر","کرایه","پرداخت کرایه","باقی کرایه","برق","پرداخت برق","باقی برق"].map(h=>"<th style='border:1px solid #ccc;padding:6px;background:#eee'>"+h+"</th>").join("")+"</tr>"+
   shopRows+"</table>";
 }
 function renderMonthly(){
@@ -1479,8 +1469,7 @@ function renderMonthly(){
     '<div class="meta">'+esc(sh.name||"")+(sh.tenant?" • "+esc(sh.tenant):"")+"</div>"+
     '<div class="kv"><span>کرایه</span><b>'+(rb?money(rb.amount)+" / پرداخت "+money(paidOf(rb))+" / باقی "+money(remainingOf(rb)):"سند ندارد")+"</b></div>"+
     '<div class="kv"><span>برق</span><b>'+(eb?money(eb.amount)+" / پرداخت "+money(paidOf(eb))+" / باقی "+money(remainingOf(eb)):"بل ندارد")+"</b></div>"+
-    ((prevRemainingOf(S.rentBills,sh.id,p)+prevRemainingOf(S.electricityBills,sh.id,p))>0
-      ?'<div class="kv"><span>باقی‌مانده ماه‌های قبل</span><b>کرایه '+money(prevRemainingOf(S.rentBills,sh.id,p))+" / برق "+money(prevRemainingOf(S.electricityBills,sh.id,p))+"</b></div>":"")+"</div>";
+    "</div>";
   }).join("");
   $("sec-monthly").innerHTML=
     '<div class="toolbar"><span class="chip">'+(isClosed(p)?"🔒 ماه بسته است":"ماه باز است")+'</span><span class="sp"></span>'+
@@ -1539,13 +1528,13 @@ function downloadMonthlyCsv(){
   const p=pk();
   const rows=[["گزارش ماهانه",S.settings.marketName||"مارکت",periodLabel(p)],["عنوان","مبلغ ("+cur()+")"]];
   monthlySummaryRows(p).forEach(([t,v])=>rows.push([t,v]));
-  rows.push([],["منزل","دوکان","نام","مستأجر","کرایه","پرداخت کرایه","باقی کرایه","باقی کرایه قبلی","برق","پرداخت برق","باقی برق","باقی برق قبلی"]);
+  rows.push([],["منزل","دوکان","نام","مستأجر","کرایه","پرداخت کرایه","باقی کرایه","برق","پرداخت برق","باقی برق"]);
   S.shops.forEach(sh=>{
     const rb=S.rentBills.find(b=>b.shopId===sh.id&&b.period===p);
     const eb=S.electricityBills.find(b=>b.shopId===sh.id&&b.period===p);
     rows.push([sh.floor,sh.number,sh.name||"",sh.tenant||"",
-      rb?rb.amount:"",rb?paidOf(rb):"",rb?remainingOf(rb):"",prevRemainingOf(S.rentBills,sh.id,p),
-      eb?eb.amount:"",eb?paidOf(eb):"",eb?remainingOf(eb):"",prevRemainingOf(S.electricityBills,sh.id,p)]);
+      rb?rb.amount:"",rb?paidOf(rb):"",rb?remainingOf(rb):"",
+      eb?eb.amount:"",eb?paidOf(eb):"",eb?remainingOf(eb):""]);
   });
   downloadCsvFile("monthly-"+p+".csv",rows);
   toast("CSV دانلود شد.");
