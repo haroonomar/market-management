@@ -286,7 +286,7 @@ aside{height:100vh;height:100dvh;max-height:100dvh}
       <div class="deskTitle"><h2 id="secTitle">داشبورد</h2><div class="sub" id="secMonth"></div></div>
     </div>
     <div class="hgrp">
-      <span id="saveStatus"></span>
+      <span id="saveStatus"></span><span id="liveStatus" title="به‌روزرسانی خودکار هر ۱۵ ثانیه" style="font-size:12px;color:var(--dim)"></span>
       <span class="chip" id="todayChip"></span>
       <div class="periodSel">
         <button id="prevMonth" title="ماه قبلی">›</button>
@@ -445,6 +445,7 @@ function gregorianToJalali(gy,gm,gd){
 }
 /* ===== وضعیت برنامه ===== */
 let S=emptyState(),sb=null,isAdmin=false,isMainAdmin=false,userEmail="",dbReady=false,saveTimer=null,curSec="dashboard";
+let localDirty=false,savingNow=false,refreshingNow=false,pendingRefresh=false,lastRemoteJson="";
 const now=new Date(),todayJ=gregorianToJalali(now.getFullYear(),now.getMonth()+1,now.getDate());
 let period={y:todayJ[0],m:todayJ[1]};
 let annualYear=todayJ[0];
@@ -542,7 +543,7 @@ function openModal(title,bodyHtml,onSubmit,opts){
   if(opts.onOpen)opts.onOpen();
 }
 function mErr(msg){const e=$("mErr");if(e)e.textContent=msg;return false;}
-function closeModal(){if(typeof csClose==="function")csClose();$("modalBg").style.display="none";if(typeof unlockScroll==="function")unlockScroll();}
+function closeModal(){if(typeof csClose==="function")csClose();$("modalBg").style.display="none";if(typeof unlockScroll==="function")unlockScroll();if(pendingRefresh)setTimeout(()=>refreshData(),300);}
 function confirmModal(msg,onYes){
   openModal("تأیید",'<p style="line-height:2">'+esc(msg)+"</p>",()=>{onYes();},{submitLabel:"بله، انجام شود",cancelLabel:"انصراف"});
 }
@@ -749,10 +750,10 @@ async function init(){
   try{
     const{data,error}=await sb.from("market_state").select("data").eq("id",1).maybeSingle();
     if(error)throw error;
-    if(data&&data.data&&typeof data.data==="object"){S=normalizeState(data.data);dbReady=true;}
+    if(data&&data.data&&typeof data.data==="object"){S=normalizeState(data.data);dbReady=true;lastRemoteJson=JSON.stringify(data.data);}
     else showSetup("ردیف اولیه داده پیدا نشد.");
   }catch(e){showSetup("خطای خواندن دیتابیس: "+(e.message||e));}
-  applyBrand();renderAll();
+  applyBrand();renderAll();startLiveRefresh();
   try{
     const{data}=await sb.auth.getSession();
     if(data.session)await checkAdmin(data.session.user.email,false);
@@ -835,17 +836,58 @@ function setPasswordFlow(email){
     },{submitLabel:"ذخیره رمز"});
 }
 function save(){
+  if(isAdmin)localDirty=true;
   if(!isAdmin){$("saveStatus").textContent="فقط‌خواندنی";return;}
   if(!sb||!dbReady){$("saveStatus").textContent="دیتابیس آماده نیست؛ داده محلی حفظ شد";return;}
   $("saveStatus").textContent="در حال ذخیره…";
   clearTimeout(saveTimer);
   saveTimer=setTimeout(async()=>{
+    savingNow=true;
     try{
+      const snapshot=JSON.stringify(S);
       const{error}=await sb.from("market_state").upsert({id:1,data:S,updated_at:new Date().toISOString()});
       if(error)throw error;
-      $("saveStatus").textContent="ذخیره شد ✓";
+      lastRemoteJson=snapshot;
+      if(JSON.stringify(S)===snapshot)localDirty=false;
+      $("saveStatus").textContent="ذخیره شد ✓";markLive();
+      if(pendingRefresh&&!localDirty)setTimeout(()=>refreshData(),300);
     }catch(e){$("saveStatus").textContent="خطای ذخیره: "+(e.message||e);toast("خطای ذخیره در دیتابیس",true);}
+    savingNow=false;
   },700);
+}
+/* ===== به‌روزرسانی زنده ===== */
+function markLive(){const e=$("liveStatus");if(e)e.textContent="● به‌روز: "+new Date().toLocaleTimeString("fa-AF",{hour:"2-digit",minute:"2-digit",second:"2-digit"});}
+function editingNow(){
+  if($("modalBg").style.display==="flex")return true;
+  const a=document.activeElement;
+  return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest("#sections"));
+}
+async function refreshData(){
+  if(!sb||!dbReady||refreshingNow)return;
+  if(localDirty||savingNow||editingNow()){pendingRefresh=true;return;}
+  refreshingNow=true;
+  try{
+    const{data,error}=await sb.from("market_state").select("data").eq("id",1).maybeSingle();
+    if(error)throw error;
+    pendingRefresh=false;markLive();
+    if(data&&data.data&&typeof data.data==="object"){
+      const j=JSON.stringify(data.data);
+      if(j!==lastRemoteJson&&!localDirty&&!editingNow()){
+        lastRemoteJson=j;S=normalizeState(data.data);
+        const main=document.querySelector("main"),st=main?main.scrollTop:0;
+        applyBrand();renderAll();syncHeader();
+        if(main)main.scrollTop=st;
+      }else if(j!==lastRemoteJson)pendingRefresh=true;
+    }
+  }catch(e){/* خطای موقت شبکه؛ نوبت بعد دوباره تلاش می‌شود */}
+  refreshingNow=false;
+}
+function startLiveRefresh(){
+  markLive();
+  setInterval(()=>{if(!document.hidden)refreshData();},15000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshData();});
+  window.addEventListener("focus",()=>refreshData());
+  window.addEventListener("online",()=>refreshData());
 }
 /* ===== داشبورد ===== */
 function renderDashboard(){
