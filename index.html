@@ -122,6 +122,13 @@ th{color:var(--accent2)}
 .tblwrap{overflow-x:auto}
 body:not(.is-admin) .admin-only{display:none!important}
 .shopCard{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.shopCard.shopPaid{background:linear-gradient(145deg,#14532d,#166534 58%,#15803d);border-color:#22c55e;color:#f0fdf4;box-shadow:0 6px 20px rgba(22,163,74,.28)}
+.shopCard.shopPaid .meta,.shopCard.shopPaid .kv span,.shopCard.shopPaid .progRow{color:#bbf7d0}
+.shopCard.shopPaid .shopTenant{color:#fff}
+.shopCard.shopPaid .shopImg{background:rgba(255,255,255,.14);color:#dcfce7}
+.shopCard.shopPaid .chip{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28);color:#f0fdf4}
+.shopCard.shopPaid .btn.ghost{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.4);color:#fff}
+.shopCard.shopPaid .bar{background:rgba(255,255,255,.22)}
 .shopTop{display:flex;gap:12px;align-items:flex-start}
 .shopImg{width:64px;height:64px;flex:0 0 64px;border-radius:12px;object-fit:cover;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--accent2);overflow:hidden}
 .shopImg img{width:100%;height:100%;object-fit:cover}
@@ -1049,11 +1056,12 @@ function shopListHtml(){
   const list=shopFiltered();
   const cards=list.map(sh=>{
     const b=shopBill(sh);
-    const eb=S.electricityBills.find(x=>x.shopId===sh.id&&x.period===pk());
+    const eb=S.electricityBills.find(x=>x.shopId===sh.id&&normPeriod(x.period)===pk());
     const amt=b?+b.amount||0:(sh.hasRent?rateForPeriod(sh,pk()):0);
     const paid=b?paidOf(b):0,rem=b?remainingOf(b):amt;
     const eAmt=eb?+eb.amount||0:0,ePaid=eb?paidOf(eb):0,eRem=eb?remainingOf(eb):0;
-    return '<div class="shopCard shopListCard"><div class="shopTop"><div class="shopImg">'+(sh.image?'<img src="'+sh.image+'" alt="">':icon("store",22))+"</div>"+
+    const fullyPaid=(!!sh.hasRent||!!sh.hasElectricity)&&(!sh.hasRent||(b&&rem<=0))&&(!sh.hasElectricity||(eb&&eRem<=0));
+    return '<div class="shopCard shopListCard'+(fullyPaid?" shopPaid":"")+'"><div class="shopTop"><div class="shopImg">'+(sh.image?'<img src="'+sh.image+'" alt="">':icon("store",22))+"</div>"+
       '<div style="flex:1;min-width:0"><h5>دوکان '+esc(sh.number)+"</h5>"+shopStatusBadge(sh)+
       '<div class="meta">منزل '+esc(sh.floor)+(sh.type?" • "+esc(sh.type):"")+(sh.name?" • "+esc(sh.name):"")+
       (sh.phone?" • تماس: "+esc(sh.phone):"")+"</div></div>"+(sh.tenant?'<div class="shopTenant">'+esc(sh.tenant)+"</div>":"")+"</div>"+
