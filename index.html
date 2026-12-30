@@ -84,6 +84,10 @@ input[type=color]{padding:2px;width:56px;height:40px}
 td .btn{vertical-align:middle}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
 .toolbar .sp{flex:1}
+.searchWrap{position:relative;flex:1 1 240px;max-width:470px}
+.searchWrap input{width:100%;min-height:40px;padding-left:40px}
+.searchClear{position:absolute;left:5px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--dim);font-size:16px;line-height:1;display:flex;align-items:center;justify-content:center}
+.searchClear:hover{color:var(--text)}
 .periodSel{display:flex;gap:6px;align-items:center}
 .periodSel>button{width:36px;height:38px;flex:none;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px}
 .periodSel .csBtn{width:auto;min-width:82px;height:38px;min-height:38px;padding:6px 10px;font-size:14px;font-weight:700}
@@ -401,6 +405,17 @@ function remainingOf(b){return Math.max(0,num(b.amount)-paidOf(b));}
 function paidUpTo(b,per){return (b.payments||[]).reduce((s,x)=>{const n=normDate(x.date);return s+((!n||n.slice(0,7)<=per)?num(x.amount):0);},0);}
 function paidIn(b,per){return (b.payments||[]).reduce((s,x)=>s+(inPeriod(x.date,per)?num(x.amount):0),0);}
 const remainingAt=(b,per)=>Math.max(0,num(b.amount)-paidUpTo(b,per));
+/* جستجوی فارسی: رقم فارسی/عربی، ي/ك عربی و نیم‌فاصله یکدست می‌شوند */
+function normSearch(v){const fa="۰۱۲۳۴۵۶۷۸۹",ar="٠١٢٣٤٥٦٧٨٩";
+  return String(v??"").replace(/[۰-۹]/g,d=>fa.indexOf(d)).replace(/[٠-٩]/g,d=>ar.indexOf(d))
+    .replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/ة/g,"ه")
+    .replace(/[\u200c\u0640\u064b-\u0652]/g,"").toLowerCase().replace(/\s+/g," ").trim();}
+function debtMatches(d,q){
+  const nq=normSearch(q);if(!nq)return true;
+  const hay=normSearch([d.title,d.person,d.category,d.note,d.amount,remainingOf(d),d.date,
+    d.currency==="USD"?"دالر USD":"افغانی AFN"].filter(x=>x!=null&&x!=="").join(" "));
+  return nq.split(" ").every(t=>hay.includes(t));
+}
 function pctOf(paid,total){if(!total)return 0;return Math.min(100,Math.floor(paid/total*100));}
 function rateForPeriod(shop,period){
   let amt=+shop.rentAmount||0,best="";
@@ -449,7 +464,7 @@ let localDirty=false,savingNow=false,refreshingNow=false,pendingRefresh=false,la
 const now=new Date(),todayJ=gregorianToJalali(now.getFullYear(),now.getMonth()+1,now.getDate());
 let period={y:todayJ[0],m:todayJ[1]};
 let annualYear=todayJ[0];
-let F={shopQ:"",floor:"",type:"",status:"",pay:"",sort:"floor",rentQ:"",rentPay:"",elecQ:"",elecPay:"",incQ:"",expQ:"",expCat:"",anFloor:"",anShop:"",anIncCat:"",anExpCat:""};
+let F={shopQ:"",floor:"",type:"",status:"",pay:"",sort:"floor",rentQ:"",rentPay:"",elecQ:"",elecPay:"",incQ:"",expQ:"",debtQ:"",expCat:"",anFloor:"",anShop:"",anIncCat:"",anExpCat:""};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1439,6 +1454,44 @@ function debtStatus(d){
   if(paidOf(d)>0)return'<span class="badge amber">در حال پرداخت</span>';
   return'<span class="badge red">پرداخت نشده</span>';
 }
+function debtCardHtml(d,p,monthPaid){
+  const dPaid=paidOf(d),dRem=remainingOf(d);
+  const thisMonth=(d.payments||[]).filter(x=>inPeriod(x.date,p)).reduce((s,x)=>s+num(x.amount),0);
+  const share=monthPaid?Math.floor(thisMonth/monthPaid*100):0;
+  return '<div class="shopCard debtCard"><div class="shopTop"><div class="shopImg">'+icon("coins",22)+"</div>"+
+    '<div style="flex:1;min-width:0"><h5>'+esc(d.title)+"</h5>"+debtStatus(d)+
+    '<div class="meta debtMeta">'+[d.person?"طرف: "+esc(d.person):"",d.date?"تاریخ: "+dateLabel(d.date):"",d.category?esc(d.category):"",d.note?esc(d.note):""].filter(Boolean).join(" • ")+"</div></div></div>"+
+    '<div class="debtAmounts"><div class="kv"><span>اصل قرض</span><b>'+moneyCur(d.amount,debtCur(d))+'</b></div>'+
+    '<div class="kv"><span>پرداخت‌شده</span><b>'+moneyCur(dPaid,debtCur(d))+'</b></div>'+
+    '<div class="kv"><span>پرداخت این ماه</span><b>'+moneyCur(thisMonth,debtCur(d))+'</b></div>'+
+    '<div class="kv"><span>باقی‌مانده</span><b>'+moneyCur(dRem,debtCur(d))+"</b></div></div>"+
+    '<div class="debtProg">'+progHtml(dPaid,+d.amount||0)+'<span class="meta debtShare">سهم این ماه: '+share+"٪</span></div>"+
+    '<div class="cardBtns">'+(dRem>0?'<button class="btn small admin-only" onclick="payDebt(\''+d.id+'\')">ثبت پرداخت</button>':"")+
+    '<button class="btn ghost small" onclick="debtHistory(\''+d.id+'\')">سوابق</button>'+
+    '<button class="btn ghost small admin-only" onclick="editDebt(\''+d.id+'\')">ویرایش</button>'+
+    '<button class="btn danger small admin-only" onclick="delDebt(\''+d.id+'\')">حذف</button></div></div>';
+}
+function debtFiltered(){return S.debts.filter(d=>debtMatches(d,F.debtQ)).sort((a,b)=>remainingOf(b)-remainingOf(a));}
+function debtCountText(){const n=debtFiltered().length;
+  return F.debtQ.trim()?n+" نتیجه از "+S.debts.length+" قرض":S.debts.length+" قرض";}
+function debtListHtml(){
+  if(!S.debts.length)return emptyHtml("قرضی ثبت نشده است.");
+  const list=debtFiltered();
+  if(!list.length)return emptyHtml("قرضی با این جستجو پیدا نشد.");
+  const p=pk(),monthPaid=periodStats(p).debtPaid;
+  return '<div class="gridCards">'+list.map(d=>debtCardHtml(d,p,monthPaid)).join("")+"</div>";
+}
+/* فقط لیست و شمارنده به‌روز می‌شود تا هنگام تایپ فوکوس و جای نشانگر از دست نرود */
+function updateDebtSearch(v){
+  F.debtQ=v;
+  const list=$("debtList");if(list)list.innerHTML=debtListHtml();
+  const cnt=$("debtCount");if(cnt)cnt.textContent=debtCountText();
+  const clr=$("debtSearchClear");if(clr)clr.style.display=v?"flex":"none";
+}
+function clearDebtSearch(){
+  const inp=$("debtSearchInput");if(inp){inp.value="";inp.focus();}
+  updateDebtSearch("");
+}
 function renderDebts(){
   const p=pk();
   const afn=S.debts.filter(d=>debtCur(d)==="AFN"),usd=S.debts.filter(d=>debtCur(d)==="USD");
@@ -1447,28 +1500,14 @@ function renderDebts(){
   const rem=afn.reduce((s,d)=>s+remainingOf(d),0);
   const remUsd=usd.reduce((s,d)=>s+remainingOf(d),0);
   const monthPaid=periodStats(p).debtPaid;
-  const cards=S.debts.slice().sort((a,b)=>remainingOf(b)-remainingOf(a)).map(d=>{
-    const dPaid=paidOf(d),dRem=remainingOf(d);
-    const thisMonth=(d.payments||[]).filter(x=>inPeriod(x.date,p)).reduce((s,x)=>s+num(x.amount),0);
-    const share=monthPaid?Math.floor(thisMonth/monthPaid*100):0;
-    return '<div class="shopCard debtCard"><div class="shopTop"><div class="shopImg">'+icon("coins",22)+"</div>"+
-      '<div style="flex:1;min-width:0"><h5>'+esc(d.title)+"</h5>"+debtStatus(d)+
-      '<div class="meta debtMeta">'+[d.person?"طرف: "+esc(d.person):"",d.date?"تاریخ: "+dateLabel(d.date):"",d.category?esc(d.category):""].filter(Boolean).join(" • ")+"</div></div></div>"+
-      '<div class="debtAmounts"><div class="kv"><span>اصل قرض</span><b>'+moneyCur(d.amount,debtCur(d))+'</b></div>'+
-      '<div class="kv"><span>پرداخت‌شده</span><b>'+moneyCur(dPaid,debtCur(d))+'</b></div>'+
-      '<div class="kv"><span>پرداخت این ماه</span><b>'+moneyCur(thisMonth,debtCur(d))+'</b></div>'+
-      '<div class="kv"><span>باقی‌مانده</span><b>'+moneyCur(dRem,debtCur(d))+"</b></div></div>"+
-      '<div class="debtProg">'+progHtml(dPaid,+d.amount||0)+'<span class="meta debtShare">سهم این ماه: '+share+"٪</span></div>"+
-      '<div class="cardBtns">'+(dRem>0?'<button class="btn small admin-only" onclick="payDebt(\''+d.id+'\')">ثبت پرداخت</button>':"")+
-      '<button class="btn ghost small" onclick="debtHistory(\''+d.id+'\')">سوابق</button>'+
-      '<button class="btn ghost small admin-only" onclick="editDebt(\''+d.id+'\')">ویرایش</button>'+
-      '<button class="btn danger small admin-only" onclick="delDebt(\''+d.id+'\')">حذف</button></div></div>';
-  }).join("");
   $("sec-debts").innerHTML=
     '<div class="cards">'+statCard("مجموع قرض‌ها",total)+statCard("پرداخت‌شده",paid,"green",pctOf(paid,total)+"٪")+
     statCard("باقی‌مانده افغانی",rem,rem>0?"amber":"")+(usd.length?'<div class="stat amber"><span>باقی‌مانده دالری</span><b>'+moneyCur(remUsd,"USD")+'</b></div>':"")+statCard("پرداخت قرض این ماه",monthPaid)+"</div>"+
-    '<div class="toolbar"><span class="sp"></span><button class="btn admin-only" onclick="editDebt()">+ قرض تازه</button></div>'+
-    (S.debts.length?'<div class="gridCards">'+cards+"</div>":emptyHtml("قرضی ثبت نشده است."));
+    '<div class="toolbar"><div class="searchWrap"><input id="debtSearchInput" type="search" placeholder="جستجو در قرض‌ها (نام، دسته، یادداشت)…" value="'+esc(F.debtQ)+'" oninput="updateDebtSearch(this.value)">'+
+    '<button id="debtSearchClear" class="searchClear" type="button" aria-label="پاک‌کردن جستجو" title="پاک‌کردن جستجو" style="display:'+(F.debtQ?"flex":"none")+'" onclick="clearDebtSearch()">×</button></div>'+
+    '<span class="chip" id="debtCount">'+debtCountText()+"</span>"+
+    '<span class="sp"></span><button class="btn admin-only" onclick="editDebt()">+ قرض تازه</button></div>'+
+    '<div id="debtList">'+debtListHtml()+"</div>";
 }
 function editDebt(id){
   if(!guard())return;
