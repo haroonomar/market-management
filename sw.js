@@ -1,5 +1,5 @@
 // Service Worker مدیریت مارکت — نسخه‌دار
-const CACHE = "market-v27";
+const CACHE = "market-v28";
 const ASSETS = [
   "./",
   "./index.html",
@@ -36,7 +36,7 @@ self.addEventListener("fetch", (event) => {
   if (isPage) {
     // network-first برای صفحه تا همیشه نسخه تازه بیاید؛ آفلاین از کش
     event.respondWith(
-      fetch(req)
+      fetch(req,{cache:"no-store"})
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((cache) => cache.put("./index.html", copy));
@@ -49,7 +49,7 @@ self.addEventListener("fetch", (event) => {
   // بقیه فایل‌های ثابت: cache-first با به‌روزرسانی پس‌زمینه
   event.respondWith(
     caches.match(req).then((cached) => {
-      const network = fetch(req)
+      const network = fetch(req,{cache:"no-store"})
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((cache) => cache.put(req, copy));

@@ -778,14 +778,13 @@ function normalizeState(data){
 async function init(){
   buildShell();applyBrand();renderAll();
   if(!window.supabase){showSetup("کتابخانه Supabase از CDN لود نشد؛ اتصال اینترنت را بررسی کنید.");return;}
-  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:(u,o)=>fetch(u,Object.assign({},o,{cache:"no-store"}))}});
   sb.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"&&session)setPasswordFlow(session.user.email);});
   try{
-    const{data,error}=await sb.from("market_state").select("data").eq("id",1).maybeSingle();
-    if(error)throw error;
-    if(data&&data.data&&typeof data.data==="object"){S=normalizeState(data.data);dbReady=true;lastRemoteJson=JSON.stringify(data.data);}
+    const remote=await fetchRemoteState();
+    if(remote){S=normalizeState(remote);dbReady=true;lastRemoteJson=JSON.stringify(remote);}
     else showSetup("ردیف اولیه داده پیدا نشد.");
-  }catch(e){showSetup("خطای خواندن دیتابیس: "+(e.message||e));}
+  }catch(e){showSetup("خطای خواندن دیتابیس: "+(e.message||e)+" — برنامه خودکار دوباره تلاش می‌کند.");}
   applyBrand();renderAll();startLiveRefresh();
   try{
     const{data}=await sb.auth.getSession();
@@ -868,51 +867,103 @@ function setPasswordFlow(email){
       return true;
     },{submitLabel:"ذخیره رمز"});
 }
+async function fetchRemoteState(){
+  const{data,error}=await sb.from("market_state").select("data,updated_at").eq("id",1).maybeSingle();
+  if(error)throw error;
+  return (data&&data.data&&typeof data.data==="object")?data.data:null;
+}
+/* ادغام سه‌طرفه: تغییر محلی هر مدیر روی تازه‌ترین نسخه سرور اعمال می‌شود
+   تا ذخیره یک مدیر، تغییر مدیر دیگر را با نسخه قدیمی بازنویسی نکند. */
+function mergeStates(base,local,remote){
+  const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const out=JSON.parse(JSON.stringify(remote||{}));
+  const keys=new Set([...Object.keys(base||{}),...Object.keys(local||{}),...Object.keys(remote||{})]);
+  keys.forEach(k=>{
+    const b=(base||{})[k],l=(local||{})[k],r=(remote||{})[k];
+    if(Array.isArray(l)&&Array.isArray(r)&&l.every(x=>x&&typeof x==="object"&&x.id!=null)&&r.every(x=>x&&typeof x==="object"&&x.id!=null)){
+      const bMap=new Map((Array.isArray(b)?b:[]).map(x=>[String(x.id),x]));
+      const lMap=new Map(l.map(x=>[String(x.id),x]));
+      const rMap=new Map(r.map(x=>[String(x.id),x]));
+      const merged=[];
+      r.forEach(x=>{const id=String(x.id);
+        if(bMap.has(id)&&!lMap.has(id)&&eq(bMap.get(id),x))return; /* حذف محلی */
+        if(lMap.has(id)&&!eq(bMap.get(id),lMap.get(id)))merged.push(lMap.get(id)); /* ویرایش محلی */
+        else merged.push(x);});
+      l.forEach(x=>{const id=String(x.id);if(!bMap.has(id)&&!rMap.has(id))merged.push(x);}); /* افزودن محلی */
+      out[k]=merged;
+    }else if(l&&r&&typeof l==="object"&&typeof r==="object"&&!Array.isArray(l)){
+      const o=Object.assign({},r);
+      Object.keys(l).forEach(kk=>{if(!eq((b||{})[kk],l[kk]))o[kk]=l[kk];});
+      out[k]=o;
+    }else if(!eq(b,l))out[k]=l;
+  });
+  return out;
+}
 function save(){
   if(isAdmin)localDirty=true;
   if(!isAdmin){$("saveStatus").textContent="فقط‌خواندنی";return;}
-  if(!sb||!dbReady){$("saveStatus").textContent="دیتابیس آماده نیست؛ داده محلی حفظ شد";return;}
+  if(!sb||!dbReady){$("saveStatus").textContent="دیتابیس آماده نیست؛ داده محلی حفظ شد و خودکار دوباره تلاش می‌شود";scheduleSaveRetry();return;}
   $("saveStatus").textContent="در حال ذخیره…";
   clearTimeout(saveTimer);
   saveTimer=setTimeout(async()=>{
+    if(savingNow){scheduleSaveRetry();return;}
     savingNow=true;
     try{
-      const snapshot=JSON.stringify(S);
-      const{error}=await sb.from("market_state").upsert({id:1,data:S,updated_at:new Date().toISOString()});
+      const remote=await fetchRemoteState();
+      let toSave=S;
+      if(remote&&lastRemoteJson&&JSON.stringify(remote)!==lastRemoteJson&&JSON.stringify(remote)!==JSON.stringify(S)){
+        const base=JSON.parse(lastRemoteJson);
+        toSave=mergeStates(base,S,remote);
+      }
+      const snapshot=JSON.stringify(toSave);
+      const{error}=await sb.from("market_state").upsert({id:1,data:toSave,updated_at:new Date().toISOString()});
       if(error)throw error;
       lastRemoteJson=snapshot;
-      if(JSON.stringify(S)===snapshot)localDirty=false;
+      if(snapshot!==JSON.stringify(S)){S=normalizeState(toSave);applyBrand();renderPreservingFocus();}
+      if(JSON.stringify(S)===snapshot||JSON.stringify(normalizeState(toSave))===JSON.stringify(S))localDirty=false;
       $("saveStatus").textContent="ذخیره شد ✓";markLive();
+      if(localDirty)scheduleSaveRetry();
       if(pendingRefresh&&!localDirty)setTimeout(()=>refreshData(),300);
-    }catch(e){$("saveStatus").textContent="خطای ذخیره: "+(e.message||e);toast("خطای ذخیره در دیتابیس",true);}
+    }catch(e){$("saveStatus").textContent="خطای ذخیره: "+(e.message||e)+" — دوباره تلاش می‌شود";scheduleSaveRetry();}
     savingNow=false;
   },700);
 }
+let saveRetryTimer=null;
+function scheduleSaveRetry(){clearTimeout(saveRetryTimer);saveRetryTimer=setTimeout(()=>{if(localDirty&&isAdmin)save();},5000);}
 /* ===== به‌روزرسانی زنده ===== */
 function markLive(){const e=$("liveStatus");if(e)e.textContent="● به‌روز: "+new Date().toLocaleTimeString("fa-AF",{hour:"2-digit",minute:"2-digit",second:"2-digit"});}
-function editingNow(){
-  if($("modalBg").style.display==="flex")return true;
+function markOffline(){const e=$("liveStatus");if(e)e.textContent="● اتصال قطع — تلاش دوباره…";}
+function modalOpen(){return $("modalBg").style.display==="flex";}
+function editingNow(){return modalOpen();}
+/* رندر بدون از دست رفتن فوکوس جستجو، جای نشانگر، کیبورد و اسکرول */
+function renderPreservingFocus(){
   const a=document.activeElement;
-  return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest("#sections"));
+  const fid=a&&a.id&&/SearchInput$/.test(a.id)?a.id:null;
+  const selS=fid?a.selectionStart:null,selE=fid?a.selectionEnd:null;
+  const main=document.querySelector("main"),st=main?main.scrollTop:0;
+  renderAll();syncHeader();
+  if(main)main.scrollTop=st;
+  if(fid){const el=$(fid);if(el){el.focus({preventScroll:true});
+    try{el.setSelectionRange(selS,selE);}catch(e){}}}
 }
+let refreshRetryTimer=null;
+function scheduleRefreshRetry(){clearTimeout(refreshRetryTimer);refreshRetryTimer=setTimeout(()=>refreshData(),3000);}
 async function refreshData(){
-  if(!sb||!dbReady||refreshingNow)return;
-  if(localDirty||savingNow||editingNow()){pendingRefresh=true;return;}
+  if(!sb||refreshingNow)return;
+  if(localDirty||savingNow||modalOpen()){pendingRefresh=true;scheduleRefreshRetry();return;}
   refreshingNow=true;
   try{
-    const{data,error}=await sb.from("market_state").select("data").eq("id",1).maybeSingle();
-    if(error)throw error;
+    const remote=await fetchRemoteState();
     pendingRefresh=false;markLive();
-    if(data&&data.data&&typeof data.data==="object"){
-      const j=JSON.stringify(data.data);
-      if(j!==lastRemoteJson&&!localDirty&&!editingNow()){
-        lastRemoteJson=j;S=normalizeState(data.data);
-        const main=document.querySelector("main"),st=main?main.scrollTop:0;
-        applyBrand();renderAll();syncHeader();
-        if(main)main.scrollTop=st;
-      }else if(j!==lastRemoteJson)pendingRefresh=true;
+    if(remote){
+      const j=JSON.stringify(remote);
+      if(j!==lastRemoteJson&&!localDirty&&!modalOpen()){
+        lastRemoteJson=j;S=normalizeState(remote);dbReady=true;
+        applyBrand();renderPreservingFocus();
+      }else if(j!==lastRemoteJson){pendingRefresh=true;scheduleRefreshRetry();}
+      else dbReady=true;
     }
-  }catch(e){/* خطای موقت شبکه؛ نوبت بعد دوباره تلاش می‌شود */}
+  }catch(e){markOffline();scheduleRefreshRetry();}
   refreshingNow=false;
 }
 function startLiveRefresh(){
@@ -921,6 +972,8 @@ function startLiveRefresh(){
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshData();});
   window.addEventListener("focus",()=>refreshData());
   window.addEventListener("online",()=>refreshData());
+  window.addEventListener("pageshow",()=>refreshData());
+  document.addEventListener("focusout",()=>{if(pendingRefresh)setTimeout(()=>refreshData(),300);});
 }
 /* ===== داشبورد ===== */
 function renderDashboard(){
@@ -2047,7 +2100,17 @@ $("installBtn").onclick=async()=>{
   deferredInstall=null;updateInstallUI();
 };
 if("serviceWorker" in navigator){
-  window.addEventListener("load",()=>{navigator.serviceWorker.register("./sw.js").catch(()=>{});});
+  const hadController=!!navigator.serviceWorker.controller;
+  let swReloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if(hadController&&!swReloaded&&!localDirty&&!modalOpen()){swReloaded=true;location.reload();}
+  });
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>{
+      reg.update().catch(()=>{});
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden)reg.update().catch(()=>{});});
+    }).catch(()=>{});
+  });
 }
 window.addEventListener("resize",()=>{if(window.innerWidth>860)closeDrawer();unlockScroll();});
 unlockScroll();
