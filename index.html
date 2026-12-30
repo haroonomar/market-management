@@ -439,6 +439,21 @@ function issueRentBills(state,period,makeId){
   });
   return{created:created,skipped:skipped};
 }
+/* ویرایش کرایه دوکان: نرخ از ماه اعمال به بعد عوض می‌شود و سند همان ماه هم
+   به مبلغ تازه به‌روز می‌شود تا کارت و سند یکی باشند؛ ماه‌های قبل و پرداخت‌ها
+   دست نمی‌خورند. کرایه تازه نمی‌تواند از پرداخت‌شده سند کمتر باشد. */
+function applyRentAmount(state,shop,period,newRent){
+  const bill=state.rentBills.find(b=>b.shopId===shop.id&&normPeriod(b.period)===period);
+  const paid=bill?paidOf(bill):0;
+  if(bill&&newRent<paid)return{error:"کرایه تازه از پرداخت‌شده سند این ماه ("+money(paid)+") کمتر است؛ اول پرداخت را برگشت بده یا مبلغ را بیشتر کن."};
+  if(rateForPeriod(shop,period)!==newRent){
+    shop.rates=(shop.rates||[]).filter(r=>r.from!==period);
+    shop.rates.push({from:period,amount:newRent});
+  }
+  let billUpdated=false;
+  if(bill&&num(bill.amount)!==newRent){bill.amount=newRent;billUpdated=true;}
+  return{bill:bill,billUpdated:billUpdated,paid:paid,remaining:bill?remainingOf(bill):0};
+}
 function elecAmount(prev,cur,rate){if(+cur<+prev)return null;return Math.round((+cur-+prev)*(+rate||0));}
 function addPayment(bill,payment){
   if(+payment.amount<=0)return"مبلغ پرداخت باید بیشتر از صفر باشد";
@@ -1043,10 +1058,11 @@ function shopFormHtml(sh){
   imgField("عکس دوکان")+
   '<label class="chk"><input type="checkbox" name="hasRent" '+(sh.hasRent===false?"":"checked")+"> کرایه دارد</label>"+
   '<label class="chk"><input type="checkbox" name="hasElectricity" '+(sh.hasElectricity===false?"":"checked")+"> برق دارد</label>"+
-  '<div class="row"><div><label>مبلغ کرایه ماهانه ('+esc(cur())+')</label><input name="rentAmount" type="number" min="0" step="1" value="'+(+sh.rentAmount||0)+'"></div>'+
-  '<div><label>نرخ هر کیلووات برق ('+esc(cur())+')</label><input name="elecRate" type="number" min="0" step="1" value="'+(sh.elecRate??S.settings.electricityRate??0)+'"></div></div>'+
+  '<div class="row"><div><label>مبلغ کرایه ماهانه ('+esc(cur())+')</label><input name="rentAmount" type="number" min="0" step="1" value="'+(sh.id?rateForPeriod(sh,pk()):(+sh.rentAmount||0))+'"></div>'+
+  '<div><label>نرخ هر کیلووات برق ('+esc(cur())+')</label><input name="elecRate" type="number" min="0" step="1" value="'+(sh.id?elecRateFor(sh,pk(),S.settings.electricityRate):(sh.elecRate??S.settings.electricityRate??0))+'"></div></div>'+
   periodInputs("ap",pk())+
-  '<div class="meta">اگر مبلغ کرایه یا نرخ برق تغییر کند، از ماه اعمال به بعد اثر می‌کند و ماه‌های گذشته تغییر نمی‌کنند.</div>';
+  '<div class="meta">اگر مبلغ کرایه تغییر کند، سند کرایه ماه اعمال هم به مبلغ تازه به‌روز می‌شود و در کارت دوکان دیده می‌شود؛ ماه‌های گذشته تغییر نمی‌کنند. نرخ برق از ماه اعمال به بعد اثر می‌کند.</div>'+
+  (sh.id&&shopBill(sh)&&paidOf(shopBill(sh))>0?'<div class="meta" style="color:var(--amber)">⚠️ سند کرایه این ماه '+money(paidOf(shopBill(sh)))+' پرداخت دارد؛ با تغییر کرایه مبلغ سند به‌روز و باقی‌مانده دوباره حساب می‌شود و کرایه تازه نمی‌تواند از پرداخت‌شده کمتر باشد.</div>':"");
 }
 function editShop(id){
   if(!guard())return;
@@ -1061,18 +1077,27 @@ function editShop(id){
       tenant:fd.get("tenant").trim(),phone:fd.get("phone").trim(),status:fd.get("status"),
       note:fd.get("note").trim(),image:modalImage,hasRent:!!fd.get("hasRent"),hasElectricity:!!fd.get("hasElectricity")};
     const newRent=intVal(fd,"rentAmount"),newRate=intVal(fd,"elecRate");
+    let rentMsg="";
     if(sh){
-      const oldRent=rateForPeriod(sh,applyP),oldRate=elecRateFor(sh,applyP,S.settings.electricityRate);
+      const oldRate=elecRateFor(sh,applyP,S.settings.electricityRate);
+      const bill=S.rentBills.find(b=>b.shopId===sh.id&&normPeriod(b.period)===applyP);
+      const rentChanges=newRent!==rateForPeriod(sh,applyP)||(bill&&num(bill.amount)!==newRent);
+      if(rentChanges&&isClosed(applyP))return mErr("ماه اعمال بسته شده است؛ کرایه و سند آن ماه تغییر نمی‌کند. اول ماه را باز کنید.");
+      if(rentChanges&&bill&&newRent<paidOf(bill))return mErr("کرایه تازه از پرداخت‌شده سند این ماه ("+money(paidOf(bill))+") کمتر است؛ اول پرداخت را برگشت بده یا مبلغ را بیشتر کن.");
       Object.assign(sh,data);
       sh.rates=sh.rates||[];sh.elecRates=sh.elecRates||[];
-      if(newRent!==oldRent){sh.rates=sh.rates.filter(r=>r.from!==applyP);sh.rates.push({from:applyP,amount:newRent});}
+      if(rentChanges){
+        const r=applyRentAmount(S,sh,applyP,newRent);
+        if(r.error)return mErr(r.error);
+        rentMsg=" کرایه "+periodLabel(applyP)+" "+money(newRent)+" شد"+(r.billUpdated?" و سند همان ماه به‌روز شد؛ باقی‌مانده "+money(r.remaining)+".":".");
+      }
       if(newRate!==oldRate){sh.elecRates=sh.elecRates.filter(r=>r.from!==applyP);sh.elecRates.push({from:applyP,rate:newRate});}
-      logActivity("ویرایش دوکان "+number);
+      logActivity("ویرایش دوکان "+number+(rentChanges?" — کرایه "+periodLabel(applyP)+" به "+money(newRent):""));
     }else{
       S.shops.push(Object.assign({id:uid(),rentAmount:newRent,elecRate:newRate,rates:[],elecRates:[]},data));
       logActivity("افزودن دوکان "+number);
     }
-    save();renderAll();toast("دوکان ذخیره شد.");
+    save();renderAll();toast("دوکان ذخیره شد."+rentMsg);
   },{wide:true,image:sh?sh.image||"":""});
 }
 function delShop(id){
@@ -1218,14 +1243,23 @@ function rateModal(shopId,kind){
   openModal((isRent?"تغییر کرایه":"تغییر نرخ برق")+" — "+shopTitle(sh),
     '<label>'+(isRent?"مبلغ کرایه تازه":"نرخ تازه هر کیلووات")+" ("+esc(cur())+')</label><input name="val" type="number" min="0" step="1" required value="'+curVal+'">'+
     periodInputs("ap",pk())+
-    '<div class="meta">از ماه اعمال به بعد اثر می‌کند؛ سندهای صادرشده و ماه‌های گذشته تغییر نمی‌کنند.</div>'+
+    '<div class="meta">'+(isRent?"سند کرایه ماه اعمال هم به مبلغ تازه به‌روز می‌شود و در کارت دوکان دیده می‌شود؛ ماه‌های گذشته و پرداخت‌ها تغییر نمی‌کنند و کرایه تازه نمی‌تواند از پرداخت‌شده سند کمتر باشد.":"از ماه اعمال به بعد اثر می‌کند؛ بل‌های صادرشده و ماه‌های گذشته تغییر نمی‌کنند.")+'</div>'+
+    (isRent&&shopBill(sh)&&paidOf(shopBill(sh))>0?'<div class="meta" style="color:var(--amber)">⚠️ سند کرایه این ماه '+money(paidOf(shopBill(sh)))+' پرداخت دارد؛ باقی‌مانده پس از تغییر دوباره حساب می‌شود.</div>':"")+
     "<h4 style='margin:16px 0 6px'>سوابق نرخ</h4>"+histHtml,
     fd=>{
       const from=readPeriod(fd,"ap"),val=intVal(fd,"val");
-      if(isRent){sh.rates=(sh.rates||[]).filter(r=>r.from!==from);sh.rates.push({from:from,amount:val});}
+      let msg="نرخ تازه ثبت شد.";
+      if(isRent){
+        const bill=S.rentBills.find(b=>b.shopId===sh.id&&normPeriod(b.period)===from);
+        const rentChanges=val!==rateForPeriod(sh,from)||(bill&&num(bill.amount)!==val);
+        if(rentChanges&&isClosed(from))return mErr("ماه اعمال بسته شده است؛ کرایه و سند آن ماه تغییر نمی‌کند. اول ماه را باز کنید.");
+        const r=applyRentAmount(S,sh,from,val);
+        if(r.error)return mErr(r.error);
+        msg="کرایه "+periodLabel(from)+" "+money(val)+" شد"+(r.billUpdated?" و سند همان ماه به‌روز شد؛ باقی‌مانده "+money(r.remaining)+".":".");
+      }
       else{sh.elecRates=(sh.elecRates||[]).filter(r=>r.from!==from);sh.elecRates.push({from:from,rate:val});}
       logActivity((isRent?"تغییر کرایه ":"تغییر نرخ برق ")+shopTitle(sh)+" از "+periodLabel(from));
-      save();renderAll();toast("نرخ تازه ثبت شد.");
+      save();renderAll();toast(msg);
     });
 }
 function issueRent(){
